@@ -32,7 +32,7 @@ async def revalidate_ui_files(request, call_next):
     이게 없으면 업데이트 후에도 브라우저가 옛 app.js를 계속 쓸 수 있다."""
     response = await call_next(request)
     path = request.url.path
-    if path == "/" or path.startswith("/static/"):
+    if path in ("/", "/sw.js") or path.startswith("/static/"):
         response.headers["Cache-Control"] = "no-cache"
     return response
 
@@ -89,6 +89,12 @@ def _load_snapshot_or_503():
 @app.get("/", include_in_schema=False)
 def index() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
+
+
+# 서비스 워커는 사이트 전체("/")를 맡아야 앱 설치가 되므로 /static이 아니라 루트 경로로 내보낸다.
+@app.get("/sw.js", include_in_schema=False)
+def service_worker() -> FileResponse:
+    return FileResponse(STATIC_DIR / "sw.js", media_type="text/javascript")
 
 
 # 외부 모니터(UptimeRobot)가 5분마다 찔러 Render 무료 서버가 잠들지 않게 함. HEAD로 오는 경우도 받음.
