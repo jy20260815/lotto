@@ -104,7 +104,9 @@ class ApiTest(unittest.TestCase):
         sw = self.client.get("/sw.js")
         self.assertEqual(sw.status_code, 200)
         self.assertIn("javascript", sw.headers["content-type"])
-        self.assertIn('rel="manifest"', self.client.get("/").text)
+        page = self.client.get("/").text
+        self.assertIn('rel="manifest"', page)
+        self.assertNotIn("?v=dev", page)  # 화면 파일 주소에 버전 해시가 붙어야 한다
 
     def test_healthz_get_and_head(self):
         self.assertEqual(self.client.get("/healthz").json(), {"ok": True})

@@ -129,6 +129,16 @@ h1 { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.03em; margin: 0; }
   font-weight: 700;
 }
 .pill-btn .i { width: 1.1rem; height: 1.1rem; }
+.inapp-banner {
+  margin: 0 0 1.2rem;
+  padding: 1rem 1.1rem;
+  border-radius: 14px;
+  border: 1.5px solid var(--accent);
+  background: var(--card);
+}
+.inapp-title { margin: 0 0 0.3rem; font-weight: 800; letter-spacing: -0.02em; }
+.inapp-desc { margin: 0.4rem 0; font-size: 0.86rem; color: var(--desc); line-height: 1.6; }
+.inapp-banner .pill-btn { margin: 0.4rem 0; text-decoration: none; }
 .help-dialog {
   width: min(22rem, calc(100% - 2rem));
   padding: 1.4rem 1.4rem 1.2rem;

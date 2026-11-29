@@ -1,7 +1,8 @@
+import hashlib
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -87,8 +88,13 @@ def _load_snapshot_or_503():
 
 
 @app.get("/", include_in_schema=False)
-def index() -> FileResponse:
-    return FileResponse(STATIC_DIR / "index.html")
+def index() -> HTMLResponse:
+    """app.js·app.css 주소에 내용 해시를 붙여, 코드가 바뀌면 브라우저(카카오톡 안 포함)가 옛 파일을 못 쓰게 한다."""
+    digest = hashlib.sha256()
+    for name in ("app.js", "app.css"):
+        digest.update((STATIC_DIR / name).read_bytes())
+    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    return HTMLResponse(html.replace("?v=dev", "?v=" + digest.hexdigest()[:10]))
 
 
 # 서비스 워커는 사이트 전체("/")를 맡아야 앱 설치가 되므로 /static이 아니라 루트 경로로 내보낸다.

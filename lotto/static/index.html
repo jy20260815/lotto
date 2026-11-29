@@ -21,7 +21,7 @@
   })();
 </script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/app.css?v=dev">
 </head>
 <body>
 <!-- 아이콘: Lucide (ISC License, https://lucide.dev) -->
@@ -39,6 +39,12 @@
 </svg>
 <div class="connecting" id="connecting" role="status" aria-live="polite">로또 사이트에 접속중입니다. 잠시만 기다려주십시오…</div>
 <main>
+  <div class="inapp-banner" id="inapp-banner" role="note" hidden>
+    <p class="inapp-title">이 화면에서는 앱 설치가 안 됩니다</p>
+    <p class="inapp-desc">카카오톡 같은 앱 안의 브라우저에서는 설치할 수 없어요. 크롬에서 열면 바로 설치할 수 있습니다.</p>
+    <a class="pill-btn" id="open-chrome" href="#">크롬으로 열기</a>
+    <p class="inapp-desc">링크가 안 열리면 <b>⋮</b> 메뉴 → <b>다른 브라우저로 열기</b> → <b>Chrome</b>을 누르세요.</p>
+  </div>
   <header class="app-header">
     <h1>로또 번호 생성기</h1>
     <div class="header-actions">
@@ -295,7 +301,7 @@
 
 <div class="tooltip" id="tooltip" role="status" hidden></div>
 
-<script src="/static/app.js"></script>
+<script src="/static/app.js?v=dev"></script>
 <script>
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 </script>
