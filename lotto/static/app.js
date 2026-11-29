@@ -7,17 +7,17 @@ const DEVICE_KEY = "lotto_device";
 
 const CATEGORIES = [
   { id: "independent", name: "독립 50:50 방식", shortName: "독립 50:50", tag: "표준", color: "var(--accent)",
-    desc: "변동 슬롯 2개가 각각 독립적으로 고/저확률 중 선택" },
+    desc: "역대 많이 나온 번호 3개 + 적게 나온 번호 1개에, 나머지 2개는 각각 반반 확률로 많이·적게 나온 번호에서 고릅니다." },
   { id: "fixed", name: "고정 1:1 방식", shortName: "고정 1:1", tag: "표준", color: "var(--accent)",
-    desc: "변동 슬롯을 고확률 1개 + 저확률 1개로 고정" },
+    desc: "역대 많이 나온 번호 4개 + 적게 나온 번호 2개로 비율을 딱 정해 고릅니다." },
   { id: "all_high", name: "고확률만", shortName: "고확률만", tag: "고빈도", color: "var(--high)",
-    desc: "6개 전부 출현빈도 상위 15개 풀에서 선택" },
+    desc: "6개 모두 역대 가장 많이 나온 번호 15개 중에서 고릅니다." },
   { id: "all_low", name: "저확률만", shortName: "저확률만", tag: "저빈도", color: "var(--low)",
-    desc: "6개 전부 출현빈도 하위 15개 풀에서 선택" },
+    desc: "6개 모두 역대 가장 적게 나온 번호 15개 중에서 고릅니다." },
   { id: "biased", name: "편향 가정", shortName: "편향 가정", tag: "실험적", color: "var(--warn)",
-    desc: "최근 100회차에 가중치를 줘서 혹시 있을지 모를 편향을 잡아보는 실험 모드" },
+    desc: "독립 50:50과 같은 방식인데, 역대 전체 대신 최근 100회 기준으로 많이·적게 나온 번호를 씁니다." },
   { id: "unpopular", name: "비인기 조합", shortName: "비인기 조합", tag: "분할회피", color: "var(--neutral)",
-    desc: "당첨 확률은 동일. 남들이 덜 고르는 조합이라 당첨 시 상금 분할 인원이 줄 수 있음" },
+    desc: "32 이상 큰 번호·연속 번호처럼 남들이 잘 안 고르는 조합을 만듭니다. 당첨되면 상금을 나눌 사람이 적을 수 있습니다." },
 ];
 const RANDOM_LABEL = "무작위 선택";
 
@@ -812,6 +812,9 @@ heroChip.addEventListener("click", generateWeekly);
 chipRow.appendChild(heroChip);
 
 const infoList = $("info-list");
+const weeklyInfo = el("div", "info-item");
+weeklyInfo.append(el("strong", null, "이번주 추천 전체 생성"), el("p", null, "아래 6가지 모드로 1개씩, 모두 6개 조합을 한 번에 만듭니다."));
+infoList.appendChild(weeklyInfo);
 CATEGORIES.forEach(cat => {
   const chip = el("button", "chip", cat.shortName);
   chip.type = "button";
@@ -825,6 +828,7 @@ CATEGORIES.forEach(cat => {
   info.append(dot, el("strong", null, cat.name), el("span", "pill-tag", cat.tag), el("p", null, cat.desc));
   infoList.appendChild(info);
 });
+infoList.appendChild(el("p", "hint", "어느 모드든 당첨 확률은 똑같습니다. 번호를 고르는 방식만 다릅니다."));
 
 /* ---------- 직접 설정: 카테고리 줄 (최대 5줄) ---------- */
 function ruleRows() {
@@ -870,7 +874,9 @@ function addRuleRow() {
     row.remove();
     refreshRuleRows();
   });
-  row.append(catSel, countSel, removeBtn);
+  const desc = el("p", "rule-desc", next.desc);
+  catSel.addEventListener("change", () => { desc.textContent = categoryById(catSel.value).desc; });
+  row.append(catSel, countSel, removeBtn, desc);
   ruleRowsEl.appendChild(row);
   refreshRuleRows();
 }
