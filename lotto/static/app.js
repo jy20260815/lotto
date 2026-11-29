@@ -108,6 +108,66 @@ themeToggleBtn.addEventListener("click", () => {
   applyTheme(current === "dark" ? "light" : "dark", true);
 });
 
+/* ---------- 앱 설치 / 즐겨찾기 ---------- */
+// 휴대폰: 크롬이 주는 설치 창을 띄운다. 카카오톡 안 브라우저는 설치가 안 돼 외부 브라우저로 연다.
+// PC: 웹페이지가 즐겨찾기를 직접 추가할 수는 없어서 Ctrl+D 안내를 띄운다.
+const installBtn = $("install-btn");
+const isDesktop = matchMedia("(hover: hover) and (pointer: fine)").matches;
+const isStandalone = matchMedia("(display-mode: standalone)").matches;
+const isKakaoInApp = /KAKAOTALK/i.test(navigator.userAgent);
+let installPrompt = null;
+
+function showHelp(title, steps) {
+  $("install-help-title").textContent = title;
+  $("install-help-steps").replaceChildren(...steps.map(html => {
+    const li = el("li");
+    li.innerHTML = html; // 고정 문구만 넣는다
+    return li;
+  }));
+  $("install-help").showModal();
+}
+
+if (!isStandalone) {
+  installBtn.hidden = false;
+  if (isDesktop) {
+    $("install-label").textContent = "즐겨찾기";
+    installBtn.querySelector("use").setAttribute("href", "#i-star");
+  }
+}
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault(); // 크롬 기본 안내 대신 우리 버튼으로 띄운다
+  installPrompt = event;
+});
+window.addEventListener("appinstalled", () => { installBtn.hidden = true; });
+
+installBtn.addEventListener("click", async () => {
+  if (isDesktop) {
+    const mac = /Mac/i.test(navigator.platform);
+    showHelp("즐겨찾기에 추가하기", [
+      `키보드에서 <kbd>${mac ? "⌘" : "Ctrl"}</kbd> + <kbd>D</kbd>를 누르세요.`,
+      "뜨는 창에서 <b>완료</b>를 누르면 즐겨찾기에 저장됩니다.",
+    ]);
+  } else if (isKakaoInApp) {
+    location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href);
+  } else if (installPrompt) {
+    installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    installPrompt = null;
+    if (outcome === "accepted") installBtn.hidden = true;
+  } else {
+    // 이미 설치했거나, 크롬이 아직 설치 창을 준비하지 않았거나, 아이폰 사파리인 경우
+    showHelp("홈 화면에 앱 설치하기", /iPhone|iPad/i.test(navigator.userAgent) ? [
+      "사파리 아래쪽의 <b>공유</b> 버튼을 누르세요.",
+      "<b>홈 화면에 추가</b>를 누르세요.",
+    ] : [
+      "크롬 오른쪽 위 <b>⋮</b> 메뉴를 누르세요.",
+      "<b>설치 및 바로가기 만들기</b>를 누르세요.",
+      "<b>설치</b>를 고르면 홈 화면에 로또 앱이 생깁니다.",
+      "이미 설치했다면 홈 화면의 <b>로또</b> 아이콘으로 여세요.",
+    ]);
+  }
+});
+
 /* ---------- 탭 ---------- */
 const tabButtons = [...document.querySelectorAll(".tab")];
 const tabLoaders = {};

@@ -114,6 +114,35 @@ h1 { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.03em; margin: 0; }
   color: var(--text);
 }
 :root[data-theme="dark"] .icon-moon, :root[data-theme="light"] .icon-sun { display: none; }
+.header-actions { display: flex; align-items: center; gap: 0.5rem; }
+.pill-btn {
+  height: 2.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0 0.95rem 0 0.8rem;
+  border-radius: 999px;
+  border: none;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.pill-btn .i { width: 1.1rem; height: 1.1rem; }
+.help-dialog {
+  width: min(22rem, calc(100% - 2rem));
+  padding: 1.4rem 1.4rem 1.2rem;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.help-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.help-dialog h2 { margin: 0 0 0.8rem; font-size: 1.05rem; letter-spacing: -0.02em; }
+.help-dialog ol { margin: 0 0 1.2rem; padding-left: 1.2rem; line-height: 1.7; font-size: 0.92rem; color: var(--desc); }
+.help-dialog kbd { padding: 0.05rem 0.4rem; border: 1px solid var(--border); border-radius: 6px; background: var(--card-strong); font: inherit; font-weight: 700; color: var(--text); }
+.help-dialog .cta-btn { margin-top: 0; }
 
 /* 맨 위 최신 당첨 번호: 이 화면의 주인공은 공 */
 .draw-hero { margin-top: 1.1rem; }
@@ -152,6 +181,7 @@ body[data-tab="check"] .draw-hero { display: none; }
 }
 .tab-icon { position: relative; display: inline-flex; }
 .tab-short { display: none; }
+.tab[data-tab="cart"] .tab-icon { margin-right: 0.5rem; } /* 배지가 이름과 겹치지 않게 */
 .tab .badge { position: absolute; top: -0.4rem; right: -0.75rem; min-width: 1.05rem; height: 1.05rem; font-size: 0.62rem; padding: 0 0.25rem; }
 .tab:hover { color: var(--text); background: var(--card); }
 .tab[aria-selected="true"] { color: var(--text); background: var(--card); box-shadow: inset 0 -2px 0 var(--accent); }
@@ -627,6 +657,7 @@ details.table-view .table-wrap { margin-top: 0.5rem; max-height: 320px; overflow
   .tab .i { width: 1.4rem; height: 1.4rem; }
   .tab-long { display: none; }
   .tab-short { display: inline; }
+  .tab[data-tab="cart"] .tab-icon { margin-right: 0; }
   .tab:hover { background: none; }
   .tab[aria-selected="true"] { background: none; box-shadow: none; color: var(--accent); }
   .tab[aria-selected="true"] .i { stroke-width: 2.4; }
