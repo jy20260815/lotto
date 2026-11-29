@@ -488,8 +488,6 @@ details.info-box summary { cursor: pointer; font-size: 0.85rem; font-weight: 600
 .info-item .dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; }
 .info-item p { flex-basis: 100%; margin: 0.1rem 0 0; color: var(--desc); font-size: 0.8rem; line-height: 1.5; }
 
-.notes { margin-top: 2rem; font-size: 0.78rem; color: var(--muted); line-height: 1.55; }
-.notes p { margin: 0.6rem 0 0; }
 
 /* ---------- 당첨 확인 ---------- */
 .draw-nav { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
