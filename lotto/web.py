@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -55,6 +55,30 @@ def _parse_numbers(raw: str, field: str) -> set[int]:
         raise HTTPException(status_code=400, detail=f"{field}는 쉼표로 구분한 숫자여야 합니다") from exc
 
 
+def _constraints(
+    include: str = "",
+    exclude: str = "",
+    pool: str = "",
+    odd: int | None = None,
+    sum_min: int = MIN_SUM,
+    sum_max: int = MAX_SUM,
+) -> Constraints:
+    """번호 생성과 백테스트가 같이 쓰는 세부 조건 쿼리 파라미터."""
+    constraints = Constraints(
+        include=_parse_numbers(include, "include"),
+        exclude=_parse_numbers(exclude, "exclude"),
+        pool=_parse_numbers(pool, "pool"),
+        odd_count=odd,
+        sum_min=sum_min,
+        sum_max=sum_max,
+    )
+    try:
+        constraints.validate()
+    except GenerationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return constraints
+
+
 def _load_snapshot_or_503():
     try:
         return load_snapshot()
@@ -77,26 +101,14 @@ def healthz() -> dict:
 def api_generate(
     rule: str = "independent",
     count: int = 5,
-    include: str = "",
-    exclude: str = "",
-    odd: int | None = None,
-    sum_min: int = MIN_SUM,
-    sum_max: int = MAX_SUM,
+    constraints: Constraints = Depends(_constraints),
 ) -> dict:
     if rule not in VALID_RULES:
         raise HTTPException(status_code=400, detail=f"rule은 {', '.join(VALID_RULES)} 중 하나여야 합니다")
     if not (1 <= count <= 20):
         raise HTTPException(status_code=400, detail="count는 1~20 사이여야 합니다")
-    constraints = Constraints(
-        include=_parse_numbers(include, "include"),
-        exclude=_parse_numbers(exclude, "exclude"),
-        odd_count=odd,
-        sum_min=sum_min,
-        sum_max=sum_max,
-    )
     snapshot = _load_snapshot_or_503()
     try:
-        constraints.validate()
         combinations = generate_combinations(rule, count, snapshot, constraints)
     except GenerationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -184,13 +196,21 @@ def api_stats(window: int = 0) -> dict:
 
 
 @app.get("/api/backtest")
-def api_backtest(rounds: int = 100, tickets: int = 5, seed: int | None = None) -> dict:
+def api_backtest(
+    rounds: int = 100,
+    tickets: int = 5,
+    seed: int | None = None,
+    constraints: Constraints = Depends(_constraints),
+) -> dict:
+    """세부 조건이 하나라도 있으면 그 조건으로 만든 조합("custom")도 같이 검증한다."""
     if not (10 <= rounds <= 300):
         raise HTTPException(status_code=400, detail="rounds는 10~300 사이여야 합니다")
     if not (1 <= tickets <= 10):
         raise HTTPException(status_code=400, detail="tickets는 1~10 사이여야 합니다")
     try:
-        return run_backtest(rounds, tickets, seed)
+        return run_backtest(rounds, tickets, seed, None if constraints.is_empty else constraints)
+    except GenerationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 

@@ -7,9 +7,10 @@ from math import comb
 
 from .check import rank_of
 from .db import get_connection
-from .generate import VALID_RULES, generate_combinations, snapshot_from_draws
+from .generate import VALID_RULES, Constraints, generate_combinations, snapshot_from_draws
 
 RANDOM_RULE = "random"
+CUSTOM_RULE = "custom"  # 사용자가 준 세부 조건(고정수·후보·제외·홀짝·합계)으로 만든 조합
 TOTAL_COMBINATIONS = comb(45, 6)
 RANK_PROBABILITY = {
     1: 1 / TOTAL_COMBINATIONS,
@@ -37,13 +38,15 @@ def _empty_tally() -> dict:
     return {"tickets": 0, "matches": 0, "ranks": {r: 0 for r in range(1, 6)}}
 
 
-def run_backtest(rounds: int = 100, tickets: int = 5, seed: int | None = None) -> dict:
+def run_backtest(
+    rounds: int = 100, tickets: int = 5, seed: int | None = None, constraints: Constraints | None = None
+) -> dict:
     draws = _load_draws()
     if len(draws) < 2:
         raise RuntimeError("백테스트에 필요한 회차 데이터가 부족합니다.")
     rounds = min(rounds, len(draws) - 1)
     rng = random.Random(seed)
-    rules = (*VALID_RULES, RANDOM_RULE)
+    rules = (*VALID_RULES, RANDOM_RULE, *((CUSTOM_RULE,) if constraints else ()))
     tally = {rule: _empty_tally() for rule in rules}
 
     all_numbers = [d["numbers"] for d in draws]
@@ -54,6 +57,8 @@ def run_backtest(rounds: int = 100, tickets: int = 5, seed: int | None = None) -
         for rule in rules:
             if rule == RANDOM_RULE:
                 combos = [sorted(rng.sample(range(1, 46), 6)) for _ in range(tickets)]
+            elif rule == CUSTOM_RULE:
+                combos = [c["numbers"] for c in generate_combinations("independent", tickets, snapshot, constraints, rng)]
             else:
                 combos = [c["numbers"] for c in generate_combinations(rule, tickets, snapshot, rng=rng)]
             t = tally[rule]

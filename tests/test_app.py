@@ -58,6 +58,19 @@ class GenerateTest(unittest.TestCase):
                 self.assertEqual(sum(n % 2 for n in numbers), 3, rule)
                 self.assertTrue(100 <= sum(numbers) <= 160, rule)
 
+    def test_pool_limits_numbers_to_fixed_and_candidates(self):
+        rng = random.Random(2)
+        pool = {10, 12, 15, 17, 20, 22, 30, 31, 33, 37, 39}
+        c = Constraints(include={9, 28, 44}, pool=pool | {9}, exclude={10}, sum_min=138, sum_max=157)
+        c.validate()
+        for rule in VALID_RULES:
+            numbers = generate_combination(rule, self.snapshot, c, rng)["numbers"]
+            self.assertTrue({9, 28, 44} <= set(numbers), rule)
+            self.assertTrue(set(numbers) <= pool - {10} | {9, 28, 44}, rule)
+            self.assertTrue(138 <= sum(numbers) <= 157, rule)
+        with self.assertRaises(GenerationError):
+            Constraints(include={1, 2, 3}, pool={4, 5}).validate()
+
     def test_invalid_constraints(self):
         with self.assertRaises(GenerationError):
             Constraints(include={5}, exclude={5}).validate()
@@ -138,6 +151,13 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(len(data["results"]), len(VALID_RULES) + 1)
         for r in data["results"]:
             self.assertEqual(r["tickets"], 20)
+
+    def test_backtest_with_custom_conditions(self):
+        res = self.client.get("/api/backtest?rounds=10&tickets=2&seed=3&include=9,28,44&pool=10,12,15,17,20,22")
+        self.assertEqual(res.status_code, 200)
+        custom = res.json()["results"][-1]
+        self.assertEqual((custom["rule"], custom["tickets"]), ("custom", 20))
+        self.assertEqual(self.client.get("/api/backtest?rounds=10&include=1,2,3&pool=4").status_code, 422)
 
 
 if __name__ == "__main__":

@@ -176,6 +176,8 @@ h1 { font-size: 1.4rem; margin: 0 0 0.25rem; }
 
 .hint { color: var(--muted); font-size: 0.8rem; line-height: 1.55; margin: 0.4rem 0 0; }
 .hint.top { margin: 0 0 1rem; }
+.check-row { display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem; font-size: 0.9rem; cursor: pointer; }
+.check-row input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
 .form-error { color: var(--danger); font-size: 0.83rem; margin: 0.6rem 0 0; min-height: 0; }
 .form-error:empty { display: none; }
 .empty-msg { color: var(--muted); font-size: 0.9rem; margin: 0; }
@@ -269,6 +271,7 @@ details.options summary { cursor: pointer; font-size: 0.88rem; font-weight: 600;
 .option-head .field-label { margin: 0; }
 .key-pinned { color: var(--accent); }
 .key-excluded { color: var(--danger); }
+.key-pool { color: var(--accent); text-decoration: underline dashed; }
 .num-picker {
   display: grid;
   grid-template-columns: repeat(9, 1fr);
@@ -287,6 +290,7 @@ details.options summary { cursor: pointer; font-size: 0.88rem; font-weight: 600;
   padding: 0;
 }
 .num-picker button[data-state="pinned"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.num-picker button[data-state="pool"] { border: 2px dashed var(--accent); color: var(--accent); }
 .num-picker button[data-state="excluded"] {
   background: transparent;
   border-color: var(--danger);

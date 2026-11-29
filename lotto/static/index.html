@@ -57,10 +57,11 @@
         <summary>세부 조건 <span class="options-summary" id="options-summary">없음</span></summary>
         <div class="option-block">
           <div class="option-head">
-            <span class="field-label">고정수 / 제외수</span>
+            <span class="field-label">고정수 / 후보 / 제외수</span>
             <button class="link-btn" id="picker-reset" type="button">초기화</button>
           </div>
-          <p class="hint">번호를 한 번 누르면 <b class="key-pinned">고정</b>, 두 번 누르면 <b class="key-excluded">제외</b>, 세 번 누르면 해제됩니다. 고정수는 최대 5개입니다.</p>
+          <p class="hint">번호를 한 번 누르면 <b class="key-pinned">고정</b>, 두 번 누르면 <b class="key-pool">후보</b>, 세 번 누르면 <b class="key-excluded">제외</b>, 네 번 누르면 해제됩니다. 고정수는 최대 5개입니다.
+            후보를 하나라도 고르면 카테고리 규칙 대신 <b>고정수 + 후보 중 무작위</b>로 나머지를 채웁니다.</p>
           <div class="num-picker" id="num-picker"></div>
         </div>
         <div class="field-grid option-block">
@@ -225,6 +226,11 @@
           </select>
         </div>
       </div>
+      <label class="check-row">
+        <input type="checkbox" id="bt-custom">
+        <span>번호 생성 탭의 세부 조건도 함께 검증 <span class="options-summary" id="bt-custom-summary">없음</span></span>
+      </label>
+      <p class="hint">결과를 보고 고른 번호는 그 회차가 검증 범위에 들어가면 실제보다 좋게 나옵니다. 고른 회차 이전 성적을 보려면 이 점을 감안하세요.</p>
       <button class="cta-btn" id="bt-run" type="button">백테스트 실행</button>
       <p class="form-error" id="bt-error" role="alert"></p>
     </div>

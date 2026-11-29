@@ -529,7 +529,8 @@ function showResultCards(cards) {
 }
 
 /* ---------- 번호 생성: 세부 조건 ---------- */
-const pickerState = new Map(); // number -> "pinned" | "excluded"
+const pickerState = new Map(); // number -> "pinned" | "pool" | "excluded"
+const PICKER_LABEL = { pinned: "고정", pool: "후보", excluded: "제외" };
 const numPicker = $("num-picker");
 const oddSelect = $("odd-select");
 const sumMinInput = $("sum-min");
@@ -544,25 +545,26 @@ for (let n = 1; n <= 45; n++) {
   numPicker.appendChild(btn);
 }
 
-function pinnedNumbers() {
-  return sortNums([...pickerState].filter(([, s]) => s === "pinned").map(([n]) => n));
+function numbersIn(state) {
+  return sortNums([...pickerState].filter(([, s]) => s === state).map(([n]) => n));
 }
-function excludedNumbers() {
-  return sortNums([...pickerState].filter(([, s]) => s === "excluded").map(([n]) => n));
-}
+const pinnedNumbers = () => numbersIn("pinned");
+const poolNumbers = () => numbersIn("pool");
+const excludedNumbers = () => numbersIn("excluded");
 
 function cyclePicker(n, btn) {
   const current = pickerState.get(n);
   let next;
-  if (!current) next = pinnedNumbers().length >= 5 ? "excluded" : "pinned";
-  else if (current === "pinned") next = "excluded";
+  // 해제 → 고정 → 후보 → 제외 → 해제 (고정수가 이미 5개면 고정은 건너뜀)
+  if (!current) next = pinnedNumbers().length >= 5 ? "pool" : "pinned";
+  else if (current === "pinned") next = "pool";
+  else if (current === "pool") next = "excluded";
   else next = null;
   if (next) pickerState.set(n, next);
   else pickerState.delete(n);
   if (next) btn.dataset.state = next;
   else delete btn.dataset.state;
-  const label = next === "pinned" ? "고정" : next === "excluded" ? "제외" : "선택 안 함";
-  btn.setAttribute("aria-label", `${n}번 ${label}`);
+  btn.setAttribute("aria-label", `${n}번 ${PICKER_LABEL[next] || "선택 안 함"}`);
   updateOptionsSummary();
 }
 
@@ -579,7 +581,9 @@ function readConstraints() {
   const params = new URLSearchParams();
   const include = pinnedNumbers();
   const exclude = excludedNumbers();
+  const pool = poolNumbers();
   if (include.length) params.set("include", include.join(","));
+  if (pool.length) params.set("pool", pool.join(","));
   if (exclude.length) params.set("exclude", exclude.join(","));
   if (oddSelect.value !== "") params.set("odd", oddSelect.value);
   if (sumMinInput.value !== "") params.set("sum_min", sumMinInput.value);
@@ -591,13 +595,17 @@ function updateOptionsSummary() {
   const parts = [];
   const include = pinnedNumbers();
   const exclude = excludedNumbers();
+  const pool = poolNumbers();
   if (include.length) parts.push(`고정 ${include.join(", ")}`);
+  if (pool.length) parts.push(`후보 ${pool.length}개`);
   if (exclude.length) parts.push(`제외 ${exclude.length}개`);
   if (oddSelect.value !== "") parts.push(oddSelect.selectedOptions[0].textContent.replace(/\s/g, ""));
   if (sumMinInput.value !== "" || sumMaxInput.value !== "") {
     parts.push(`합계 ${sumMinInput.value || 21}~${sumMaxInput.value || 255}`);
   }
-  $("options-summary").textContent = parts.length ? parts.join(" · ") : "없음";
+  const text = parts.length ? parts.join(" · ") : "없음";
+  $("options-summary").textContent = text;
+  $("bt-custom-summary").textContent = text;
 }
 [oddSelect, sumMinInput, sumMaxInput].forEach(input => input.addEventListener("input", updateOptionsSummary));
 
@@ -1211,6 +1219,7 @@ const btOutput = $("bt-output");
 const btRun = $("bt-run");
 
 function ruleLabel(rule) {
+  if (rule === "custom") return "내 세부 조건";
   return rule === "random" ? RANDOM_LABEL : categoryById(rule).shortName;
 }
 
@@ -1233,7 +1242,7 @@ function renderBacktest(data) {
     const track = el("div", "hbar-track");
     const bar = el("div", "bar");
     bar.style.setProperty("--w", (r.avg_matches / max) * 100 + "%");
-    bar.style.setProperty("--c", r.rule === "random" ? "var(--other)" : "var(--low)");
+    bar.style.setProperty("--c", r.rule === "random" ? "var(--other)" : r.rule === "custom" ? "var(--accent)" : "var(--low)");
     const ref = el("span", "ref-line");
     ref.style.setProperty("--ref", (data.expected.avg_matches / max) * 100 + "%");
     track.append(bar, ref);
@@ -1286,7 +1295,10 @@ btRun.addEventListener("click", async () => {
   try {
     const rounds = $("bt-rounds").value;
     const tickets = $("bt-tickets").value;
-    renderBacktest(await api(`/api/backtest?rounds=${rounds}&tickets=${tickets}`));
+    const query = $("bt-custom").checked ? readConstraints() : new URLSearchParams();
+    query.set("rounds", rounds);
+    query.set("tickets", tickets);
+    renderBacktest(await api(`/api/backtest?${query}`));
   } catch (err) {
     btOutput.replaceChildren(...previous);
     $("bt-error").textContent = err.message;

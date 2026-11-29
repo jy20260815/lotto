@@ -39,12 +39,18 @@ class Snapshot:
 class Constraints:
     include: set[int] = field(default_factory=set)
     exclude: set[int] = field(default_factory=set)
+    # 비어 있지 않으면 고정수 외 나머지 번호를 이 후보 안에서만 고른다 (규칙의 고확률/저확률 풀 대신).
+    pool: set[int] = field(default_factory=set)
     odd_count: int | None = None
     sum_min: int = MIN_SUM
     sum_max: int = MAX_SUM
 
+    @property
+    def pool_candidates(self) -> list[int]:
+        return sorted(self.pool - self.exclude - self.include)
+
     def validate(self) -> None:
-        for n in self.include | self.exclude:
+        for n in self.include | self.exclude | self.pool:
             if not 1 <= n <= 45:
                 raise GenerationError("번호는 1~45 사이여야 합니다")
         if self.include & self.exclude:
@@ -54,6 +60,9 @@ class Constraints:
             raise GenerationError("고정수는 최대 5개까지 지정할 수 있습니다")
         if 45 - len(self.exclude) < 6:
             raise GenerationError("제외수가 너무 많아 6개를 고를 수 없습니다")
+        if self.pool and len(self.include) + len(self.pool_candidates) < 6:
+            need = 6 - len(self.include)
+            raise GenerationError(f"후보 번호가 부족합니다. 고정수 외에 후보를 {need}개 이상 지정하세요.")
         if self.sum_min > self.sum_max:
             raise GenerationError("합계 최솟값이 최댓값보다 큽니다")
         if self.odd_count is not None:
@@ -74,6 +83,7 @@ class Constraints:
         return (
             not self.include
             and not self.exclude
+            and not self.pool
             and self.odd_count is None
             and self.sum_min <= MIN_SUM
             and self.sum_max >= MAX_SUM
@@ -327,15 +337,32 @@ def generate_combination(
 
     constraints가 있으면 제외수는 풀에서 빼고, 고정수는 규칙이 뽑은 번호 중 일부를
     무작위로 대체하며, 홀짝·합계 조건은 만족할 때까지 다시 뽑는다.
+    constraints.pool(후보 번호)이 있으면 규칙 대신 고정수 + 후보 중 무작위로 채운다.
     """
     snapshot = snapshot or load_snapshot()
     constraints = constraints or Constraints()
     rng = rng or random
 
+    ratio_lookup = snapshot.alltime_ratio
+    if constraints.pool:
+        candidates = constraints.pool_candidates
+        for _ in range(CONSTRAINT_MAX_ATTEMPTS):
+            numbers = sorted([*constraints.include, *rng.sample(candidates, 6 - len(constraints.include))])
+            if constraints.accepts(numbers):
+                detail = [
+                    {
+                        "number": n,
+                        "ratio": ratio_lookup.get(n, 0.0),
+                        "source": "고정수(직접 지정)" if n in constraints.include else "후보 번호 중 무작위",
+                    }
+                    for n in numbers
+                ]
+                return {"slot_rule": slot_rule, "numbers": numbers, "detail": detail}
+        raise GenerationError("후보 번호로 홀짝·합계 조건을 만족하는 조합을 찾지 못했습니다. 후보를 늘리거나 조건을 완화해보세요.")
+
     if slot_rule == "unpopular":
         return _generate_unpopular_combination(snapshot, constraints, rng)
 
-    ratio_lookup = snapshot.alltime_ratio
     for _ in range(CONSTRAINT_MAX_ATTEMPTS):
         picks = _rule_picks(slot_rule, snapshot, set(constraints.exclude | constraints.include), rng)
         if constraints.include:
