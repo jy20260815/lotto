@@ -98,7 +98,9 @@ const themeToggleBtn = $("theme-toggle");
 function applyTheme(theme, persist) {
   document.documentElement.setAttribute("data-theme", theme);
   if (persist) storageSet(THEME_KEY, theme);
-  themeToggleBtn.textContent = theme === "light" ? "다크 모드" : "라이트 모드";
+  const label = theme === "light" ? "다크 모드로 바꾸기" : "라이트 모드로 바꾸기";
+  themeToggleBtn.setAttribute("aria-label", label);
+  themeToggleBtn.title = label;
 }
 applyTheme(document.documentElement.getAttribute("data-theme") || "dark", false);
 themeToggleBtn.addEventListener("click", () => {
@@ -116,6 +118,7 @@ function showTab(name) {
     panel.hidden = panel.id !== "panel-" + name;
   });
   storageSet(TAB_KEY, name);
+  document.body.dataset.tab = name; // 당첨 확인 탭은 회차 카드가 있어 맨 위 당첨 번호를 숨긴다
   const activeTab = tabButtons.find(btn => btn.dataset.tab === name);
   if (activeTab) activeTab.scrollIntoView({ block: "nearest", inline: "nearest" });
   if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
@@ -525,6 +528,10 @@ function buildComboCard(combo, titleText, cat, indexTag) {
 const resultsEl = $("results");
 // 새로 생성하면 이전 결과는 지우고 이번 결과만 보여준다 (남길 조합은 장바구니에 담는다).
 function showResultCards(cards) {
+  cards.forEach((card, c) => {
+    card.classList.add("roll-in");
+    card.querySelectorAll(".balls .ball").forEach((node, i) => node.style.setProperty("--i", i + Math.min(c, 4) * 2));
+  });
   resultsEl.replaceChildren(...cards);
 }
 
@@ -818,6 +825,14 @@ async function runCheck(tickets, title) {
     }
     checkResults.appendChild(card);
   });
+  if (wins) celebrate();
+}
+
+const BALL_COLORS = ["#fbc400", "#69c8f2", "#ff7272", "#b0b0b0", "#b0d840"];
+function celebrate() {
+  import("https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.4/+esm")
+    .then(m => m.default({ particleCount: 120, spread: 75, origin: { y: 0.35 }, colors: BALL_COLORS, disableForReducedMotion: true }))
+    .catch(() => { /* 꽃가루는 장식이라 못 불러와도 무시 */ });
 }
 
 $("manual-check").addEventListener("click", async () => {
@@ -1307,14 +1322,51 @@ btRun.addEventListener("click", async () => {
   }
 });
 
+/* ---------- 맨 위 최신 당첨 번호 + 다음 추첨까지 ---------- */
+const DRAW_AT = 6 * 1440 + 20 * 60 + 35; // 매주 토요일 20:35(KST), 일요일 0시부터 센 분
+const WEEK = 7 * 1440;
+const WEEKDAYS = "일월화수목금토";
+
+/* latest: {round, draw_date "YYYY-MM-DD"} → 다음 추첨까지 남은 시간 문구.
+   이번 주 추첨이 끝났는데 결과가 아직 없으면 반영 대기로 안내한다. */
+function drawStatus(latest, nowMs = Date.now()) {
+  const kst = new Date(nowMs + 9 * 3600e3); // UTC 값으로 읽으면 KST 시각
+  const minsIntoWeek = kst.getUTCDay() * 1440 + kst.getUTCHours() * 60 + kst.getUTCMinutes();
+  let left = DRAW_AT - minsIntoWeek;
+  if (left <= 0) left += WEEK;
+  const lastDrawMs = nowMs + (left - WEEK) * 60e3;
+  const lastDrawDate = new Date(lastDrawMs + 9 * 3600e3).toISOString().slice(0, 10);
+  const next = latest.round + 1;
+  if (latest.draw_date < lastDrawDate) return `${next}회 추첨이 끝났습니다. 결과를 반영하는 중입니다.`;
+  const d = Math.floor(left / 1440), h = Math.floor((left % 1440) / 60), m = left % 60;
+  const span = d ? `${d}일 ${h}시간` : h ? `${h}시간 ${m}분` : `${m}분`;
+  return `${next}회 추첨까지 ${span}`;
+}
+
+function renderHero(latest) {
+  const [y, mo, da] = latest.draw_date.split("-").map(Number);
+  const weekday = WEEKDAYS[new Date(Date.UTC(y, mo - 1, da)).getUTCDay()];
+  $("data-status").textContent = `${latest.round}회 당첨 번호 · ${mo}월 ${da}일 ${weekday}요일`;
+  const balls = $("hero-balls");
+  balls.replaceChildren(...latest.numbers.map(n => ball(n, ballColorClass(n))));
+  balls.appendChild(el("span", "plus", "+"));
+  const bonus = ball(latest.bonus, ballColorClass(latest.bonus) + " bonus");
+  bonus.setAttribute("aria-label", `보너스 ${latest.bonus}`);
+  balls.appendChild(bonus);
+  const tick = () => { $("hero-next").textContent = drawStatus(latest); };
+  tick();
+  setInterval(tick, 60e3);
+}
+
 /* ---------- 초기화 ---------- */
 (async function init() {
   try {
     const latest = await api("/api/draws/latest");
     latestRound = latest.round;
-    $("data-status").textContent = `${latest.round}회 (${latest.draw_date})까지 반영 · 실험용 번호 생성기`;
+    renderHero(latest);
     renderDraw(latest);
   } catch {
+    $("data-status").textContent = "당첨 번호를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.";
     /* 데이터가 없어도 생성 화면은 에러 메시지로 안내된다 */
   } finally {
     $("connecting").hidden = true;

@@ -24,6 +24,12 @@
   --danger: #e66767;
   --win: #0ca30c;
   --shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  --slip-bg: #1f1519;
+  --slip-line: #7a3a50;
+  --slip-cell: #191115;
+  --slip-ink: #f29bb5;
+  --slip-mark: #f1f1f4;
+  --slip-mark-ink: #191115;
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -49,6 +55,12 @@
   --danger: #d03b3b;
   --win: #006300;
   --shadow: 0 6px 20px rgba(20, 24, 40, 0.14);
+  --slip-bg: #fff4f7;
+  --slip-line: #eea3b9;
+  --slip-cell: #ffffff;
+  --slip-ink: #c0285a;
+  --slip-mark: #1c1d26;
+  --slip-mark-ink: #ffffff;
 }
 
 * { box-sizing: border-box; }
@@ -69,7 +81,7 @@
 @media print { .connecting { display: none; } }
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+  font-family: "Pretendard Variable", Pretendard, system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
   background: var(--bg);
   color: var(--text);
   -webkit-text-size-adjust: 100%;
@@ -86,9 +98,30 @@ button { cursor: pointer; }
 .muted { color: var(--muted); }
 
 /* ---------- 헤더 & 탭 ---------- */
-.header-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
-h1 { font-size: 1.4rem; margin: 0 0 0.25rem; }
-.subtitle { color: var(--muted); margin: 0; font-size: 0.88rem; }
+.sprite { display: none; }
+.i { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.app-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+h1 { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.03em; margin: 0; }
+.icon-btn {
+  width: 2.5rem;
+  height: 2.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+}
+:root[data-theme="dark"] .icon-moon, :root[data-theme="light"] .icon-sun { display: none; }
+
+/* 맨 위 최신 당첨 번호: 이 화면의 주인공은 공 */
+.draw-hero { margin-top: 1.1rem; }
+body[data-tab="check"] .draw-hero { display: none; }
+.hero-meta { margin: 0; font-size: 0.85rem; font-weight: 600; color: var(--desc); }
+.hero-balls { margin: 0.7rem 0 0.6rem; gap: 0.4rem; }
+.hero-balls .ball { width: 2.75rem; height: 2.75rem; font-size: 1.05rem; }
+.hero-next { margin: 0; font-size: 0.82rem; color: var(--muted); }
 
 .tabs {
   position: sticky;
@@ -117,6 +150,9 @@ h1 { font-size: 1.4rem; margin: 0 0 0.25rem; }
   font-size: 0.9rem;
   font-weight: 600;
 }
+.tab-icon { position: relative; display: inline-flex; }
+.tab-short { display: none; }
+.tab .badge { position: absolute; top: -0.4rem; right: -0.75rem; min-width: 1.05rem; height: 1.05rem; font-size: 0.62rem; padding: 0 0.25rem; }
 .tab:hover { color: var(--text); background: var(--card); }
 .tab[aria-selected="true"] { color: var(--text); background: var(--card); box-shadow: inset 0 -2px 0 var(--accent); }
 .badge {
@@ -269,33 +305,40 @@ details.options summary { cursor: pointer; font-size: 0.88rem; font-weight: 600;
 .option-block { margin-top: 1rem; }
 .option-head { display: flex; align-items: center; justify-content: space-between; }
 .option-head .field-label { margin: 0; }
-.key-pinned { color: var(--accent); }
+.key-pinned { color: var(--slip-ink); }
+.key-pool { color: var(--slip-ink); text-decoration: underline dashed; }
 .key-excluded { color: var(--danger); }
-.key-pool { color: var(--accent); text-decoration: underline dashed; }
 .num-picker {
   display: grid;
-  grid-template-columns: repeat(9, 1fr);
-  gap: 0.3rem;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.4rem 0.5rem;
   margin-top: 0.6rem;
+  padding: 0.8rem;
+  border-radius: 10px;
+  background: var(--slip-bg);
+  border: 1px solid var(--slip-line);
 }
 .num-picker button {
-  aspect-ratio: 1;
-  min-height: 2rem;
-  border-radius: 50%;
-  border: 1px solid var(--border);
-  background: var(--card-strong);
-  color: var(--text);
-  font-size: 0.8rem;
-  font-weight: 600;
+  min-height: 2.6rem;
   padding: 0;
+  border-radius: 4px;
+  border: 1.5px solid var(--slip-line);
+  background: var(--slip-cell);
+  color: var(--slip-ink);
+  font-size: 0.82rem;
+  font-weight: 700;
 }
-.num-picker button[data-state="pinned"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.num-picker button[data-state="pool"] { border: 2px dashed var(--accent); color: var(--accent); }
+.num-picker button[data-state="pinned"] { background: var(--slip-mark); border-color: var(--slip-mark); color: var(--slip-mark-ink); }
+.num-picker button[data-state="pool"] {
+  border-color: var(--slip-ink);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--slip-ink) 28%, transparent) 0 3px, transparent 3px 7px), var(--slip-cell);
+}
 .num-picker button[data-state="excluded"] {
-  background: transparent;
-  border-color: var(--danger);
-  color: var(--danger);
-  text-decoration: line-through;
+  color: var(--muted);
+  background:
+    linear-gradient(to top right, transparent calc(50% - 1px), var(--danger) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
+    linear-gradient(to top left, transparent calc(50% - 1px), var(--danger) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
+    var(--slip-cell);
 }
 
 /* ---------- 번호 공 ---------- */
@@ -311,15 +354,31 @@ details.options summary { cursor: pointer; font-size: 0.88rem; font-weight: 600;
   font-size: 0.95rem;
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
+  color: #111;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 38%),
+    radial-gradient(circle at 50% 115%, rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0) 62%),
+    var(--ball, #b0b0b0);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
 }
 /* 십의 자리별 색: 1~9, 10~19, 20~29, 30~39, 40~45 */
-.ball.d1 { background: #fbc400; color: #111; }
-.ball.d2 { background: #69c8f2; color: #111; }
-.ball.d3 { background: #ff7272; color: #111; }
-.ball.d4 { background: #b0b0b0; color: #111; }
-.ball.d5 { background: #b0d840; color: #111; }
+.ball.d1 { --ball: #fbc400; }
+.ball.d2 { --ball: #69c8f2; }
+.ball.d3 { --ball: #ff7272; }
+.ball.d4 { --ball: #b0b0b0; }
+.ball.d5 { --ball: #b0d840; }
 .ball.pinned { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
-.ball.miss { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--border); }
+.ball.miss { background: transparent; color: var(--muted); text-shadow: none; box-shadow: inset 0 0 0 1px var(--border); }
+/* 생성 결과의 공이 추첨기에서 나오듯 하나씩 굴러 들어온다 */
+.roll-in .balls .ball { animation: ball-in 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.25) both; animation-delay: calc(var(--i, 0) * 75ms); }
+@keyframes ball-in {
+  from { opacity: 0; transform: translateX(-1.6rem) rotate(-200deg) scale(0.7); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .roll-in .balls .ball { animation: none; }
+}
 .ball.small { width: 2rem; height: 2rem; font-size: 0.82rem; }
 .plus { color: var(--muted); font-weight: 700; }
 .draw-balls { justify-content: center; margin-top: 0.9rem; }
@@ -539,11 +598,42 @@ details.table-view .table-wrap { margin-top: 0.5rem; max-height: 320px; overflow
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------- 모바일 ---------- */
+@media (max-width: 720px) {
+  main { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+  .tabs {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    margin: 0;
+    padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 0;
+    border-bottom: none;
+    border-top: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(10px);
+  }
+  .tab {
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.4rem 0;
+    font-size: 0.7rem;
+    border-radius: 10px;
+  }
+  .tab .i { width: 1.4rem; height: 1.4rem; }
+  .tab-long { display: none; }
+  .tab-short { display: inline; }
+  .tab:hover { background: none; }
+  .tab[aria-selected="true"] { background: none; box-shadow: none; color: var(--accent); }
+  .tab[aria-selected="true"] .i { stroke-width: 2.4; }
+}
 @media (max-width: 520px) {
   main { padding-top: 1.25rem; }
-  h1 { font-size: 1.2rem; }
-  .tabs { gap: 0.1rem; }
-  .tab { padding: 0.5rem 0.5rem; font-size: 0.84rem; }
+  .hero-balls .ball { width: 2.35rem; height: 2.35rem; font-size: 0.92rem; }
   .card, .config-card, .result-card { padding: 1rem; }
   .field-grid { grid-template-columns: 1fr; }
   .ball { width: 2.15rem; height: 2.15rem; font-size: 0.88rem; }
