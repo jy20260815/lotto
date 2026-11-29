@@ -156,11 +156,31 @@ window.addEventListener("beforeinstallprompt", event => {
   event.preventDefault(); // 크롬 기본 안내 대신 우리 버튼으로 띄운다
   installPrompt = event;
 });
-// 크롬이 설치를 마치면 보내는 신호. 진행 상황을 알 수 있게 완료를 알려 준다.
-window.addEventListener("appinstalled", () => {
+// 안드로이드 크롬은 설치를 "시작"할 때 appinstalled를 보내고, 홈 화면 아이콘은 그 뒤에 만들어진다.
+// 그래서 신호를 받아도 "설치하는 중"을 유지하고, 실제로 설치됐는지 2초마다 물어본 뒤 완료를 알린다.
+const INSTALL_CHECK_MS = 2000;
+const INSTALL_CHECK_LIMIT_MS = 120000;
+
+async function waitUntilInstalled() {
+  if (!("getInstalledRelatedApps" in navigator)) return false;
+  for (let waited = 0; waited < INSTALL_CHECK_LIMIT_MS; waited += INSTALL_CHECK_MS) {
+    try {
+      if ((await navigator.getInstalledRelatedApps()).length) return true;
+    } catch { return false; }
+    await new Promise(resolve => setTimeout(resolve, INSTALL_CHECK_MS));
+  }
+  return false;
+}
+
+window.addEventListener("appinstalled", async () => {
   installBtn.hidden = true;
   $("install-now").hidden = true;
-  showHelp("설치가 완료되었습니다", ["홈 화면에 생긴 <b>로또</b> 아이콘으로 여세요."]);
+  showHelp("설치하는 중입니다", ["홈 화면에 아이콘을 만들고 있어요. 끝나면 이 창에서 알려 드립니다."]);
+  if (await waitUntilInstalled()) {
+    showHelp("설치가 완료되었습니다", ["홈 화면에 생긴 <b>로또</b> 아이콘으로 여세요."]);
+  } else {
+    showHelp("설치가 거의 끝났습니다", ["홈 화면에 <b>로또</b> 아이콘이 생기면 설치가 끝난 것입니다."]);
+  }
 });
 
 async function installApp() {
