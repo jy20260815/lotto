@@ -142,7 +142,7 @@ function showHelp(title, steps) {
     li.innerHTML = html; // 고정 문구만 넣는다
     return li;
   }));
-  $("install-help").showModal();
+  if (!$("install-help").open) $("install-help").showModal(); // 이미 떠 있으면 내용만 바꾼다
 }
 
 if (!isStandalone && !(isInAppBrowser && !isDesktop)) {
@@ -156,14 +156,22 @@ window.addEventListener("beforeinstallprompt", event => {
   event.preventDefault(); // 크롬 기본 안내 대신 우리 버튼으로 띄운다
   installPrompt = event;
 });
-window.addEventListener("appinstalled", () => { installBtn.hidden = true; });
+// 크롬이 설치를 마치면 보내는 신호. 진행 상황을 알 수 있게 완료를 알려 준다.
+window.addEventListener("appinstalled", () => {
+  installBtn.hidden = true;
+  $("install-now").hidden = true;
+  showHelp("설치가 완료되었습니다", ["홈 화면에 생긴 <b>로또</b> 아이콘으로 여세요."]);
+});
 
 async function installApp() {
   if (installPrompt) {
     installPrompt.prompt();
     const { outcome } = await installPrompt.userChoice;
     installPrompt = null;
-    if (outcome === "accepted") installBtn.hidden = true;
+    if (outcome === "accepted") {
+      installBtn.hidden = true;
+      showHelp("설치하는 중입니다", ["잠시만 기다려 주세요. 설치가 끝나면 이 창에서 알려 드립니다."]);
+    }
     return;
   }
   // 이미 설치했거나, 크롬이 아직 설치 창을 준비하지 않았거나, 아이폰 사파리인 경우
