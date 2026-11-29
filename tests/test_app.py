@@ -83,6 +83,10 @@ class ApiTest(unittest.TestCase):
         self.assertIn("로또 번호 생성기", self.client.get("/").text)
         self.assertEqual(self.client.get("/static/app.js").status_code, 200)
 
+    def test_healthz_get_and_head(self):
+        self.assertEqual(self.client.get("/healthz").json(), {"ok": True})
+        self.assertEqual(self.client.head("/healthz").status_code, 200)
+
     def test_generate_with_constraints(self):
         res = self.client.get("/api/generate?rule=fixed&count=3&include=10&exclude=20,21&odd=3")
         self.assertEqual(res.status_code, 200)

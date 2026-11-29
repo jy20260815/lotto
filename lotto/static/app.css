@@ -53,6 +53,20 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+.connecting {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  font-size: 1.05rem;
+  background: var(--bg);
+  color: var(--text);
+}
+@media print { .connecting { display: none; } }
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;

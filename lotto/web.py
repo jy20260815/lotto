@@ -67,6 +67,12 @@ def index() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
 
 
+# 외부 모니터(UptimeRobot)가 5분마다 찔러 Render 무료 서버가 잠들지 않게 함. HEAD로 오는 경우도 받음.
+@app.api_route("/healthz", methods=["GET", "HEAD"], include_in_schema=False)
+def healthz() -> dict:
+    return {"ok": True}
+
+
 @app.get("/api/generate")
 def api_generate(
     rule: str = "independent",

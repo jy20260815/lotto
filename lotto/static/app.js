@@ -1304,6 +1304,8 @@ btRun.addEventListener("click", async () => {
     renderDraw(latest);
   } catch {
     /* 데이터가 없어도 생성 화면은 에러 메시지로 안내된다 */
+  } finally {
+    $("connecting").hidden = true;
   }
   const isTab = name => tabButtons.some(b => b.dataset.tab === name);
   const hashTab = location.hash.slice(1);
