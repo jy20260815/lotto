@@ -119,16 +119,19 @@ const isAndroid = /Android/i.test(UA);
 // 카카오톡·네이버·인스타그램 등 앱 안 브라우저 ("; wv)"는 안드로이드 웹뷰 표시)
 const isInAppBrowser = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(UA);
 
-// 앱 안 브라우저는 설치가 안 되고, 스크립트로 다른 앱을 여는 것도 막혀 있을 수 있다.
-// 그래서 처음부터 안내 띠를 보여 주고, 사람이 직접 누르는 링크로 크롬을 연다.
+// 앱 안 브라우저는 설치가 안 되고, 스크립트로 다른 앱을 여는 것도 막혀 있다.
+// 그래서 사람이 직접 누르는 링크 두 개로 크롬을 연다. "앱 설치하기"는 ?install=1을 붙여
+// 크롬에 도착하자마자 설치 창을 띄울 수 있게 한다.
+function chromeUrl(query) {
+  const path = location.pathname + query;
+  return isAndroid
+    ? `intent://${location.host}${path}#Intent;scheme=https;package=com.android.chrome;end`
+    : "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.origin + path);
+}
 if (isInAppBrowser && !isDesktop) {
-  $("inapp-banner").hidden = false;
-  const chromeLink = $("open-chrome");
-  if (isAndroid) {
-    chromeLink.href = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
-  } else {
-    chromeLink.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.origin + location.pathname);
-  }
+  $("inapp-actions").hidden = false;
+  $("inapp-install").href = chromeUrl("?install=1");
+  $("open-chrome").href = chromeUrl("");
 }
 let installPrompt = null;
 
@@ -155,6 +158,45 @@ window.addEventListener("beforeinstallprompt", event => {
 });
 window.addEventListener("appinstalled", () => { installBtn.hidden = true; });
 
+async function installApp() {
+  if (installPrompt) {
+    installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    installPrompt = null;
+    if (outcome === "accepted") installBtn.hidden = true;
+    return;
+  }
+  // 이미 설치했거나, 크롬이 아직 설치 창을 준비하지 않았거나, 아이폰 사파리인 경우
+  showHelp("홈 화면에 앱 설치하기", /iPhone|iPad/i.test(UA) ? [
+    "사파리 아래쪽의 <b>공유</b> 버튼을 누르세요.",
+    "<b>홈 화면에 추가</b>를 누르세요.",
+  ] : [
+    "크롬 오른쪽 위 <b>⋮</b> 메뉴를 누르세요.",
+    "<b>설치 및 바로가기 만들기</b>를 누르세요.",
+    "<b>설치</b>를 고르면 홈 화면에 로또 앱이 생깁니다.",
+    "이미 설치했다면 홈 화면의 <b>로또</b> 아이콘으로 여세요.",
+  ]);
+}
+
+$("install-now").addEventListener("click", () => {
+  $("install-help").close();
+  installApp();
+});
+$("install-help").addEventListener("close", () => {
+  $("install-now").hidden = true;
+  $("install-help-close").textContent = "확인";
+});
+
+// 카카오톡에서 "앱 설치하기"로 넘어온 경우: 크롬은 사용자가 눌러야 설치 창을 띄울 수 있어서 버튼 하나를 내민다
+if (new URLSearchParams(location.search).has("install")) {
+  history.replaceState(null, "", location.pathname + location.hash);
+  if (!isStandalone && !isDesktop && !isInAppBrowser) {
+    showHelp("로또 앱 설치", ["아래 <b>지금 설치</b>를 누르고, 뜨는 창에서 <b>설치</b>를 누르세요."]);
+    $("install-now").hidden = false;
+    $("install-help-close").textContent = "나중에";
+  }
+}
+
 installBtn.addEventListener("click", async () => {
   if (isDesktop) {
     const mac = /Mac/i.test(navigator.platform);
@@ -162,22 +204,8 @@ installBtn.addEventListener("click", async () => {
       `키보드에서 <kbd>${mac ? "⌘" : "Ctrl"}</kbd> + <kbd>D</kbd>를 누르세요.`,
       "뜨는 창에서 <b>완료</b>를 누르면 즐겨찾기에 저장됩니다.",
     ]);
-  } else if (installPrompt) {
-    installPrompt.prompt();
-    const { outcome } = await installPrompt.userChoice;
-    installPrompt = null;
-    if (outcome === "accepted") installBtn.hidden = true;
   } else {
-    // 이미 설치했거나, 크롬이 아직 설치 창을 준비하지 않았거나, 아이폰 사파리인 경우
-    showHelp("홈 화면에 앱 설치하기", /iPhone|iPad/i.test(navigator.userAgent) ? [
-      "사파리 아래쪽의 <b>공유</b> 버튼을 누르세요.",
-      "<b>홈 화면에 추가</b>를 누르세요.",
-    ] : [
-      "크롬 오른쪽 위 <b>⋮</b> 메뉴를 누르세요.",
-      "<b>설치 및 바로가기 만들기</b>를 누르세요.",
-      "<b>설치</b>를 고르면 홈 화면에 로또 앱이 생깁니다.",
-      "이미 설치했다면 홈 화면의 <b>로또</b> 아이콘으로 여세요.",
-    ]);
+    await installApp();
   }
 });
 

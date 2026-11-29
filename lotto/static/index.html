@@ -39,12 +39,6 @@
 </svg>
 <div class="connecting" id="connecting" role="status" aria-live="polite">로또 사이트에 접속중입니다. 잠시만 기다려주십시오…</div>
 <main>
-  <div class="inapp-banner" id="inapp-banner" role="note" hidden>
-    <p class="inapp-title">이 화면에서는 앱 설치가 안 됩니다</p>
-    <p class="inapp-desc">카카오톡 같은 앱 안의 브라우저에서는 설치할 수 없어요. 크롬에서 열면 바로 설치할 수 있습니다.</p>
-    <a class="pill-btn" id="open-chrome" href="#">크롬으로 열기</a>
-    <p class="inapp-desc">링크가 안 열리면 <b>⋮</b> 메뉴 → <b>다른 브라우저로 열기</b> → <b>Chrome</b>을 누르세요.</p>
-  </div>
   <header class="app-header">
     <h1>로또 번호 생성기</h1>
     <div class="header-actions">
@@ -52,11 +46,16 @@
       <button class="icon-btn" id="theme-toggle" type="button" aria-label="라이트 모드로 바꾸기"><svg class="i icon-sun" aria-hidden="true"><use href="#i-sun"/></svg><svg class="i icon-moon" aria-hidden="true"><use href="#i-moon"/></svg></button>
     </div>
   </header>
+  <div class="inapp-actions" id="inapp-actions" hidden>
+    <a class="pill-btn" id="inapp-install" href="#"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>앱 설치하기</a>
+    <a class="pill-btn outline" id="open-chrome" href="#">크롬으로 열기</a>
+  </div>
 
   <dialog class="help-dialog" id="install-help" aria-labelledby="install-help-title">
     <h2 id="install-help-title"></h2>
     <ol id="install-help-steps"></ol>
-    <form method="dialog"><button class="cta-btn" type="submit">확인</button></form>
+    <button class="cta-btn" id="install-now" type="button" hidden>지금 설치</button>
+    <form method="dialog"><button class="cta-btn" id="install-help-close" type="submit">확인</button></form>
   </dialog>
 
   <section class="draw-hero" aria-label="최신 당첨 번호">
