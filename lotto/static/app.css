@@ -248,6 +248,8 @@ body[data-tab="check"] .draw-hero { display: none; }
 
 .hint { color: var(--muted); font-size: 0.8rem; line-height: 1.55; margin: 0.4rem 0 0; }
 .hint.top { margin: 0 0 1rem; }
+.device-note { margin: -0.4rem 0 1rem; }
+.device-note b { color: var(--text); letter-spacing: 0.08em; }
 .check-row { display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem; font-size: 0.9rem; cursor: pointer; }
 .check-row input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
 .form-error { color: var(--danger); font-size: 0.83rem; margin: 0.6rem 0 0; min-height: 0; }

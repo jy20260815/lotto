@@ -3,7 +3,7 @@
 const THEME_KEY = "lotto_theme";
 const CART_KEY = "lotto_cart";
 const TODAY_KEY = "lotto_today_pick";
-const TAB_KEY = "lotto_tab";
+const DEVICE_KEY = "lotto_device";
 
 const CATEGORIES = [
   { id: "independent", name: "독립 50:50 방식", shortName: "독립 50:50", tag: "표준", color: "var(--accent)",
@@ -246,7 +246,6 @@ function showTab(name) {
   document.querySelectorAll(".panel").forEach(panel => {
     panel.hidden = panel.id !== "panel-" + name;
   });
-  storageSet(TAB_KEY, name);
   document.body.dataset.tab = name; // 당첨 확인 탭은 회차 카드가 있어 맨 위 당첨 번호를 숨긴다
   const activeTab = tabButtons.find(btn => btn.dataset.tab === name);
   if (activeTab) activeTab.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -308,6 +307,17 @@ function loadTodayPicks() {
 }
 
 let cart = loadCart();
+
+// 장바구니가 기기마다 따로인지 사람이 직접 비교할 수 있게, 기기(브라우저)마다 한 번 만든 코드를 보여 준다
+function deviceCode() {
+  let code = storageGet(DEVICE_KEY);
+  if (!code) {
+    code = Math.random().toString(16).slice(2, 6).toUpperCase().padEnd(4, "0");
+    storageSet(DEVICE_KEY, code);
+  }
+  return code;
+}
+$("device-code").textContent = deviceCode();
 let todayPicks = loadTodayPicks();
 const cartBadge = $("cart-badge");
 
@@ -1501,7 +1511,7 @@ function renderHero(latest) {
     $("connecting").hidden = true;
   }
   const isTab = name => tabButtons.some(b => b.dataset.tab === name);
+  // 앱·사이트를 새로 열면 항상 번호 생성부터. 주소에 탭이 있을 때(새로고침, 공유 링크)만 그 탭을 연다.
   const hashTab = location.hash.slice(1);
-  const savedTab = storageGet(TAB_KEY);
-  showTab(isTab(hashTab) ? hashTab : isTab(savedTab) ? savedTab : "generate");
+  showTab(isTab(hashTab) ? hashTab : "generate");
 })();
