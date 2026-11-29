@@ -114,7 +114,28 @@ themeToggleBtn.addEventListener("click", () => {
 const installBtn = $("install-btn");
 const isDesktop = matchMedia("(hover: hover) and (pointer: fine)").matches;
 const isStandalone = matchMedia("(display-mode: standalone)").matches;
-const isKakaoInApp = /KAKAOTALK/i.test(navigator.userAgent);
+const UA = navigator.userAgent;
+const isAndroid = /Android/i.test(UA);
+// 카카오톡·네이버·인스타그램 등 앱 안 브라우저 ("; wv)"는 안드로이드 웹뷰 표시)
+const isInAppBrowser = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(UA);
+
+function openInChrome() {
+  if (isAndroid) {
+    // 안드로이드 인텐트 주소로 크롬을 직접 지정해 연다
+    location.href = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
+  } else {
+    location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.origin + location.pathname);
+  }
+  // 1.5초 뒤에도 이 화면이 보이면 열리지 않은 것이라 직접 여는 방법을 안내한다
+  setTimeout(() => {
+    if (document.visibilityState !== "visible") return;
+    showHelp("크롬으로 열어서 설치하기", [
+      "화면 위나 아래의 <b>⋮</b> 또는 <b>공유</b> 메뉴를 누르세요.",
+      "<b>다른 브라우저로 열기</b>를 누르고 <b>Chrome</b>을 고르세요.",
+      "크롬에서 <b>앱 설치</b> 버튼을 다시 누르세요.",
+    ]);
+  }, 1500);
+}
 let installPrompt = null;
 
 function showHelp(title, steps) {
@@ -147,8 +168,8 @@ installBtn.addEventListener("click", async () => {
       `키보드에서 <kbd>${mac ? "⌘" : "Ctrl"}</kbd> + <kbd>D</kbd>를 누르세요.`,
       "뜨는 창에서 <b>완료</b>를 누르면 즐겨찾기에 저장됩니다.",
     ]);
-  } else if (isKakaoInApp) {
-    location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href);
+  } else if (isInAppBrowser) {
+    openInChrome();
   } else if (installPrompt) {
     installPrompt.prompt();
     const { outcome } = await installPrompt.userChoice;
