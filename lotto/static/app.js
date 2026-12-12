@@ -6,6 +6,7 @@ const TODAY_KEY = "lotto_today_pick";
 const DEVICE_KEY = "lotto_device";
 const CLIENT_KEY = "lotto_client_id";
 const FAV_KEY = "lotto_favorites";
+const WIN_SEEN_KEY = "lotto_win_celebrated"; // 이용자 당첨 꽃가루를 이미 본 회차
 
 const CATEGORIES = [
   { id: "independent", name: "독립 50:50 방식", shortName: "독립 50:50", tag: "표준", color: "var(--accent)",
@@ -1056,6 +1057,7 @@ async function loadPicksResult(round) {
     if (!data.announced) {
       box.appendChild(el("p", "muted", "당첨 발표 뒤에 결과가 게시됩니다."));
     } else {
+      if ([1, 2, 3, 4, 5].some(r => data.ranks[r])) box.appendChild(el("p", "win-headline", "당첨되었습니다!"));
       const row = el("div", "tag-row");
       [1, 2, 3, 4, 5].forEach(r => row.appendChild(el("span", "pill-tag" + (data.ranks[r] ? " hit" : ""), `${r}등 ${fmtInt(data.ranks[r])}개`)));
       box.appendChild(row);
@@ -1675,8 +1677,18 @@ async function renderHeroUsers(lastRound, openRound) {
       api(`/api/picks/results?round=${lastRound}`),
       api(`/api/picks/results?round=${openRound}`),
     ]);
+    const won = last.announced && [1, 2, 3, 4, 5].some(r => last.ranks[r]);
+    if (won) {
+      $("hero-win-title").textContent = `${last.round}회 이용자 당첨되었습니다!`;
+      $("hero-win-detail").textContent = `${winsText(last.ranks)} · 이용자 오늘의 번호 ${fmtInt(last.combos)}개 중`;
+      $("hero-win").hidden = false;
+      if (storageGet(WIN_SEEN_KEY) !== String(last.round)) {
+        storageSet(WIN_SEEN_KEY, String(last.round));
+        celebrate();
+      }
+    }
     const parts = [];
-    if (last.combos && last.announced) parts.push(`지난 ${last.round}회 이용자 당첨: ${winsText(last.ranks)}`);
+    if (!won && last.combos && last.announced) parts.push(`지난 ${last.round}회 이용자 당첨: ${winsText(last.ranks)}`);
     if (open.combos) parts.push(`${open.round}회 오늘의 번호 ${fmtInt(open.combos)}개 모이는 중`);
     $("hero-users").textContent = parts.join(" · ");
     $("hero-users").hidden = !parts.length;
