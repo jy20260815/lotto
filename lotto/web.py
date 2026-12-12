@@ -1,4 +1,5 @@
 import hashlib
+import re
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -9,6 +10,7 @@ from pydantic import BaseModel
 from .analysis import summarize
 from .backtest import run_backtest
 from .check import check_tickets, get_draw, recent_draws, ticket_history
+from .picks import StoreError, open_round, replace_picks, round_summary
 from .simulate import simulate_purchases
 from .generate import (
     MAX_SUM,
@@ -171,9 +173,9 @@ class TicketsRequest(BaseModel):
     tickets: list[list[int]]
 
 
-def _validate_tickets(tickets: list[list[int]]) -> None:
-    if not (1 <= len(tickets) <= 50):
-        raise HTTPException(status_code=400, detail="확인할 조합은 1~50개여야 합니다")
+def _validate_tickets(tickets: list[list[int]], min_count: int = 1) -> None:
+    if not (min_count <= len(tickets) <= 50):
+        raise HTTPException(status_code=400, detail=f"조합은 {min_count}~50개여야 합니다")
     for numbers in tickets:
         if len(numbers) != 6 or len(set(numbers)) != 6 or not all(1 <= n <= 45 for n in numbers):
             raise HTTPException(status_code=400, detail="각 조합은 1~45 사이의 서로 다른 번호 6개여야 합니다")
@@ -194,6 +196,57 @@ def api_history(req: TicketsRequest) -> dict:
     """조합마다 역대 모든 회차에 샀다면 몇 번 당첨됐을지와 최고 일치 기록."""
     _validate_tickets(req.tickets)
     return ticket_history(req.tickets)
+
+
+CLIENT_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
+
+
+class PicksRequest(BaseModel):
+    client_id: str
+    numbers: list[list[int]]
+
+
+def _open_round() -> tuple[int, str]:
+    latest = get_draw()
+    if latest is None:
+        raise HTTPException(status_code=503, detail="수집된 회차가 없습니다.")
+    round_no, closes_at = open_round(latest)
+    return round_no, closes_at.isoformat()
+
+
+@app.get("/api/picks/round")
+def api_picks_round() -> dict:
+    """지금 오늘의 번호로 고르면 들어가는 회차와 판매 마감 시각(토 20:00 KST). 회차가 바뀌면 화면이 오늘의 번호를 비운다."""
+    round_no, closes_at = _open_round()
+    return {"round": round_no, "closes_at": closes_at}
+
+
+@app.put("/api/picks")
+def api_put_picks(req: PicksRequest) -> dict:
+    """이 기기의 오늘의 번호(열린 회차)를 통째로 바꾼다. 0개면 모두 해제."""
+    if not CLIENT_ID.fullmatch(req.client_id):
+        raise HTTPException(status_code=400, detail="기기 식별자가 올바르지 않습니다")
+    _validate_tickets(req.numbers, min_count=0)
+    round_no, _ = _open_round()
+    try:
+        count = replace_picks(req.client_id, round_no, req.numbers)
+    except StoreError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"round": round_no, "count": count}
+
+
+@app.get("/api/picks/results")
+def api_picks_results(round: int | None = None) -> dict:
+    """그 회차 이용자들의 오늘의 번호 집계. 발표된 회차면 등수별 당첨 조합 수. 기본은 최신 발표 회차."""
+    if round is None:
+        latest = get_draw()
+        if latest is None:
+            raise HTTPException(status_code=503, detail="수집된 회차가 없습니다.")
+        round = latest["round"]
+    try:
+        return round_summary(round)
+    except StoreError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.get("/api/stats")

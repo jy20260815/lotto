@@ -685,6 +685,29 @@ details.table-view .table-wrap { margin-top: 0.5rem; max-height: 320px; overflow
 
 /* ---------- 오늘의 나의 번호 ---------- */
 .today-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.6rem; font-size: 0.85rem; }
+.today-hint { margin: -0.3rem 0 0.8rem; }
+.fav-btn { min-width: 2.1rem; font-size: 0.95rem; }
+.fav-btn.active { color: #d99a00; border-color: #d99a00; }
+
+/* ---------- 로또 용지 이미지 (다크 모드에서도 종이색 고정) ---------- */
+.slips { display: flex; flex-direction: column; gap: 0.6rem; margin: 0 0 1rem; }
+.slip svg { display: block; width: 100%; height: auto; } /* 휴대폰에서도 용지 한 장(A~E)이 한눈에 */
+.slip-paper { fill: #fff8fa; stroke: #eea3b9; }
+.slip-panel { fill: #ffffff; stroke: #eea3b9; }
+.slip-title { font-size: 15px; font-weight: 800; fill: #1c1d26; }
+.slip-note { font-size: 11px; fill: #b0607a; }
+.slip-game { font-size: 13px; font-weight: 800; fill: #c0285a; }
+.slip-cell { fill: #ffffff; stroke: #eea3b9; }
+.slip-cell.on { fill: #1c1d26; stroke: #1c1d26; }
+.slip-num { font-size: 9.5px; font-weight: 700; fill: #c0285a; }
+.slip-num.on { fill: #ffffff; }
+
+/* ---------- 이용자 당첨 결과 ---------- */
+.picks-result { margin-top: 0.8rem; }
+.picks-result .picks-line { margin: 0.5rem 0 0.6rem; font-size: 0.9rem; }
+.picks-result .muted { margin: 0.5rem 0 0; font-size: 0.85rem; }
+.pill-tag.hit { background: var(--accent); color: var(--accent-ink); }
+.hero-users { margin: 0.3rem 0 0; font-size: 0.82rem; font-weight: 600; color: var(--accent); }
 .today-tags { margin: 0.8rem 0 0; }
 .today-desc { margin: 0.6rem 0 0; padding-left: 1.1rem; font-size: 0.82rem; color: var(--desc); line-height: 1.65; }
 .today-desc .muted { color: var(--muted); }

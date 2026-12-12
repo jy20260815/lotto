@@ -1,0 +1,101 @@
+"""이용자 오늘의 번호 집계. 실행: py -m unittest discover tests
+임시 SQLite 파일을 쓰므로 실제 집계 저장소(DATABASE_URL)나 data/user_picks.db는 건드리지 않는다."""
+
+import os
+import sys
+import tempfile
+import unittest
+from datetime import datetime
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from fastapi.testclient import TestClient
+
+from lotto import picks
+from lotto.check import get_draw
+from lotto.picks import KST, open_round, replace_picks, round_summary
+from lotto.web import app
+
+
+class OpenRoundTest(unittest.TestCase):
+    LATEST = {"round": 1253, "draw_date": "2026-12-05"}  # 토요일
+
+    def at(self, text):
+        return open_round(self.LATEST, datetime.fromisoformat(text).replace(tzinfo=KST))
+
+    def test_sales_close_boundary(self):
+        self.assertEqual(self.at("2026-12-12T19:59")[0], 1254)  # 마감 전 → 이번 토요일 회차
+        self.assertEqual(self.at("2026-12-12T20:01")[0], 1255)  # 마감 후, 결과 반영 전 → 다음 회차
+        self.assertEqual(self.at("2026-12-06T10:00")[0], 1254)  # 일요일
+        close = self.at("2026-12-12T19:59")[1]
+        self.assertEqual((close.date().isoformat(), close.hour), ("2026-12-12", 20))
+
+    def test_after_result_arrives(self):
+        latest = {"round": 1254, "draw_date": "2026-12-12"}
+        now = datetime.fromisoformat("2026-12-12T23:40").replace(tzinfo=KST)
+        self.assertEqual(open_round(latest, now)[0], 1255)
+
+
+class PicksStoreTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.patches = [
+            mock.patch.object(picks, "LOCAL_DB", Path(self.tmp.name) / "picks.db"),
+            mock.patch.dict(os.environ, {"DATABASE_URL": ""}),
+        ]
+        for p in self.patches:
+            p.start()
+        self.client = TestClient(app)
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        self.tmp.cleanup()
+
+    def test_summary_counts_ranks_for_announced_round(self):
+        draw = get_draw()
+        win, bonus = draw["numbers"], draw["bonus"]
+        others = [n for n in range(1, 46) if n not in win and n != bonus]
+        first = sorted(win)
+        fourth = sorted(win[:4] + others[:2])
+        replace_picks("device-aaaa", draw["round"], [first, fourth])
+        replace_picks("device-bbbb", draw["round"], [fourth, others[:6]])
+        summary = self.client.get(f"/api/picks/results?round={draw['round']}").json()
+        self.assertTrue(summary["announced"])
+        self.assertEqual((summary["combos"], summary["participants"]), (4, 2))
+        self.assertEqual(summary["ranks"], {"1": 1, "2": 0, "3": 0, "4": 2, "5": 0})
+
+    def test_put_replaces_this_device_only(self):
+        body = {"client_id": "device-cccc", "numbers": [[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]]}
+        res = self.client.put("/api/picks", json=body).json()
+        round_no = res["round"]
+        self.assertEqual(res["count"], 2)
+        self.client.put("/api/picks", json={"client_id": "device-dddd", "numbers": [[1, 2, 3, 4, 5, 6]]})
+        self.client.put("/api/picks", json={"client_id": "device-cccc", "numbers": []})  # 모두 해제
+        summary = round_summary(round_no)
+        self.assertFalse(summary["announced"])  # 열린 회차는 아직 발표 전
+        self.assertEqual((summary["combos"], summary["participants"]), (1, 1))
+        self.assertNotIn("ranks", summary)
+
+    def test_put_rejects_bad_input(self):
+        good = [1, 2, 3, 4, 5, 6]
+        self.assertEqual(self.client.put("/api/picks", json={"client_id": "x", "numbers": [good]}).status_code, 400)
+        self.assertEqual(self.client.put("/api/picks", json={"client_id": "device-eeee", "numbers": [[1, 1, 2, 3, 4, 5]]}).status_code, 400)
+        many = [[a, a + 1, a + 2, a + 3, a + 4, 45] for a in range(1, 40)] + [[1, 2, 3, 4, 5, 7 + i] for i in range(12)]
+        self.assertEqual(self.client.put("/api/picks", json={"client_id": "device-eeee", "numbers": many}).status_code, 400)
+
+    def test_store_failure_is_503(self):
+        with mock.patch.dict(os.environ, {"DATABASE_URL": "postgresql://nobody@127.0.0.1:1/none"}):
+            res = self.client.put("/api/picks", json={"client_id": "device-ffff", "numbers": [[1, 2, 3, 4, 5, 6]]})
+        self.assertEqual(res.status_code, 503)
+
+    def test_round_endpoint(self):
+        data = self.client.get("/api/picks/round").json()
+        self.assertGreater(data["round"], get_draw()["round"])
+        self.assertIn("T20:00:00+09:00", data["closes_at"])
+
+
+if __name__ == "__main__":
+    unittest.main()

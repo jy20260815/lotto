@@ -4,6 +4,8 @@ const THEME_KEY = "lotto_theme";
 const CART_KEY = "lotto_cart";
 const TODAY_KEY = "lotto_today_pick";
 const DEVICE_KEY = "lotto_device";
+const CLIENT_KEY = "lotto_client_id";
+const FAV_KEY = "lotto_favorites";
 
 const CATEGORIES = [
   { id: "independent", name: "독립 50:50 방식", shortName: "독립 50:50", tag: "표준", color: "var(--accent)",
@@ -298,12 +300,14 @@ function loadCart() {
   if (!Array.isArray(parsed) || !parsed.every(item => Array.isArray(item))) return [];
   return parsed;
 }
+const isCombo = item => Array.isArray(item) && item.length === 6;
 function loadTodayPicks() {
-  // 이전 버전은 오늘의 번호를 조합 하나([..6개..])로 저장했다. 여러 개([[..], [..]])로 옮긴다.
+  // 지금 형식은 {round, picks}. 옛 형식(조합 하나 또는 조합 배열)은 회차를 모르니(null) 지금 열린 회차로 옮긴다.
   const parsed = loadJson(TODAY_KEY, null);
-  if (!Array.isArray(parsed)) return [];
-  if (parsed.length && parsed.every(n => typeof n === "number")) return [parsed];
-  return parsed.filter(item => Array.isArray(item) && item.length === 6);
+  if (parsed && Array.isArray(parsed.picks)) return { round: parsed.round ?? null, picks: parsed.picks.filter(isCombo) };
+  if (!Array.isArray(parsed)) return { round: null, picks: [] };
+  if (parsed.length && parsed.every(n => typeof n === "number")) return { round: null, picks: [parsed] };
+  return { round: null, picks: parsed.filter(isCombo) };
 }
 
 let cart = loadCart();
@@ -318,7 +322,8 @@ function deviceCode() {
   return code;
 }
 $("device-code").textContent = deviceCode();
-let todayPicks = loadTodayPicks();
+let { round: todayRound, picks: todayPicks } = loadTodayPicks();
+let favorites = loadJson(FAV_KEY, []).filter(isCombo); // 회차가 바뀌어도 지우지 않는 보관함
 const cartBadge = $("cart-badge");
 
 function comboKey(numbers) {
@@ -334,17 +339,98 @@ function persistCart() {
   document.querySelectorAll(".cart-btn[data-numbers]").forEach(updateCartBtn);
 }
 function persistTodayPicks() {
-  storageSet(TODAY_KEY, JSON.stringify(todayPicks));
+  storageSet(TODAY_KEY, JSON.stringify({ round: todayRound, picks: todayPicks }));
+}
+
+// 이용자 당첨 집계용 익명 기기 식별자 (화면의 4자리 기기 코드와는 별개)
+function clientId() {
+  let id = storageGet(CLIENT_KEY);
+  if (!id) {
+    id = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+    storageSet(CLIENT_KEY, id);
+  }
+  return id;
+}
+
+// 오늘의 번호가 바뀔 때마다 서버에 전체 목록을 보낸다. 순서대로 보내서 마지막 상태가 남게 한다.
+// shortcut: 판매 마감(토 20:00)을 넘겨 화면을 연 채 고치면 그 목록이 다음 회차로 들어간다. 드물어서 그대로 둔다.
+let pushChain = Promise.resolve();
+function pushTodayPicks() {
+  pushChain = pushChain.then(() => api("/api/picks", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ client_id: clientId(), numbers: todayPicks }),
+  }).then(res => {
+    if (res.round !== todayRound) {
+      todayRound = res.round;
+      persistTodayPicks();
+    }
+  }).catch(() => { /* 집계 저장소가 없거나 꺼져 있어도 오늘의 번호는 이 기기에 그대로 남는다 */ }));
+}
+
+// 앱을 열 때 지금 열린 회차를 받아, 회차가 끝났으면 오늘의 번호를 비운다(즐겨찾기는 그대로).
+async function syncPickRound() {
+  const { round } = await api("/api/picks/round");
+  if (todayRound !== null && todayRound < round) todayPicks = [];
+  const carried = todayRound === null && todayPicks.length > 0; // 옛 형식 → 이번 회차 집계에 넣는다
+  todayRound = round;
+  persistTodayPicks();
+  if (carried) pushTodayPicks();
+  return round;
+}
+
+function isFavorite(numbers) {
+  const key = comboKey(numbers);
+  return favorites.some(f => comboKey(f) === key);
+}
+function toggleFavorite(numbers) {
+  const key = comboKey(numbers);
+  favorites = isFavorite(numbers) ? favorites.filter(f => comboKey(f) !== key) : [...favorites, sortNums(numbers)];
+  storageSet(FAV_KEY, JSON.stringify(favorites));
+}
+function favoriteButton(numbers) {
+  const on = isFavorite(numbers);
+  const btn = el("button", "small-btn fav-btn" + (on ? " active" : ""), on ? "★" : "☆");
+  btn.type = "button";
+  btn.title = on ? "즐겨찾기 해제" : "즐겨찾기";
+  btn.setAttribute("aria-label", btn.title);
+  btn.setAttribute("aria-pressed", String(on));
+  btn.addEventListener("click", () => {
+    toggleFavorite(numbers);
+    renderCart();
+  });
+  return btn;
+}
+
+/* 접어 둔 내용을 여닫는 버튼. noun이 "설명"이면 "설명 보기 / 설명 닫기". */
+function detailsToggle(details, noun, onChange) {
+  const toggle = el("button", "details-toggle");
+  toggle.type = "button";
+  const sync = () => {
+    toggle.textContent = `${noun} ${details.hidden ? "보기" : "닫기"}`;
+    toggle.setAttribute("aria-expanded", String(!details.hidden));
+  };
+  toggle.addEventListener("click", () => {
+    details.hidden = !details.hidden;
+    sync();
+    if (onChange) onChange(!details.hidden);
+  });
+  sync();
+  return toggle;
 }
 function isTodayPick(numbers) {
   const key = comboKey(numbers);
   return todayPicks.some(p => comboKey(p) === key);
 }
+// 오늘의 번호에 넣었으면 true, 뺐으면 false
 function toggleTodayPick(numbers) {
   const key = comboKey(numbers);
-  if (isTodayPick(numbers)) todayPicks = todayPicks.filter(p => comboKey(p) !== key);
-  else todayPicks.push(sortNums(numbers));
+  const adding = !isTodayPick(numbers);
+  if (adding) todayPicks.push(sortNums(numbers));
+  else todayPicks = todayPicks.filter(p => comboKey(p) !== key);
   persistTodayPicks();
+  pushTodayPicks();
+  return adding;
 }
 function updateCartBtn(btn) {
   const inCart = findCartIndex(btn.dataset.numbers.split(",").map(Number)) !== -1;
@@ -363,20 +449,23 @@ function toggleCombo(numbers) {
 }
 cartBadge.textContent = cart.length;
 
-function buildCartCard(numbers) {
+// inFavorites: 즐겨찾기 목록에 그리는 카드(삭제 버튼 없음)
+function buildCartCard(numbers, inFavorites = false) {
   const isToday = isTodayPick(numbers);
   const card = el("div", "card result-card");
   card.style.setProperty("--cat", "var(--neutral)");
 
   const headerRow = el("div", "card-header-row");
-  headerRow.appendChild(el("div", "combo-title", isToday ? "오늘의 번호" : "담은 조합"));
+  headerRow.appendChild(el("div", "combo-title", inFavorites ? "즐겨찾는 번호" : isToday ? "오늘의 번호" : "담은 조합"));
   const actions = el("div", "card-actions");
 
   const todayBtn = el("button", "small-btn" + (isToday ? " active" : ""), isToday ? "오늘의 번호 해제" : "오늘의 번호로");
   todayBtn.type = "button";
   todayBtn.addEventListener("click", () => {
-    toggleTodayPick(numbers);
+    const added = toggleTodayPick(numbers);
     renderCart();
+    // 넣었으면 위쪽 로또 용지 이미지로 데려간다
+    if (added) $("today-pick").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   });
   const copyBtn = el("button", "small-btn", "복사");
   copyBtn.type = "button";
@@ -387,7 +476,8 @@ function buildCartCard(numbers) {
     toggleCombo(numbers);
     renderCart();
   });
-  actions.append(todayBtn, copyBtn, removeBtn);
+  actions.append(todayBtn, favoriteButton(numbers), copyBtn);
+  if (!inFavorites) actions.appendChild(removeBtn);
   headerRow.appendChild(actions);
   card.appendChild(headerRow);
 
@@ -405,6 +495,9 @@ function renderCart() {
   } else {
     cart.forEach(numbers => list.appendChild(buildCartCard(numbers)));
   }
+  $("fav-list").replaceChildren(...(favorites.length
+    ? favorites.map(numbers => buildCartCard(numbers, true))
+    : [el("p", "empty-msg", "담은 조합의 ☆를 누르면 여기에 보관됩니다. 회차가 바뀌어도 지워지지 않습니다.")]));
 
   renderTodayPicks();
 }
@@ -460,8 +553,54 @@ function buildTodayCard(numbers, index) {
   numbers.forEach(n => balls.appendChild(ball(n, ballColorClass(n))));
   card.appendChild(balls);
 
-  card.append(...todaySummaryNodes(numbers));
+  const key = comboKey(numbers);
+  const details = el("div", "today-details");
+  details.append(...todaySummaryNodes(numbers));
+  details.hidden = !openTodayDesc.has(key);
+  card.append(detailsToggle(details, "설명", open => (open ? openTodayDesc.add(key) : openTodayDesc.delete(key))), details);
   return card;
+}
+const openTodayDesc = new Set(); // 역대 기록을 받아 다시 그려도 펼친 설명은 펼친 채로
+
+/* ---------- 로또 용지 이미지: 오늘의 번호를 용지에 마킹한 모습 (1장에 A~E 5게임) ---------- */
+const SLIP = { cw: 13, ch: 19, gx: 3, gy: 4, pad: 8, labelH: 18, gap: 8, margin: 12, headH: 30 };
+function slipSvg(games, round, sheetNo, sheets) {
+  const { cw, ch, gx, gy, pad, labelH, gap, margin, headH } = SLIP;
+  const panelW = pad * 2 + 7 * cw + 6 * gx;
+  const panelH = labelH + pad * 2 + 7 * ch + 6 * gy;
+  const W = margin * 2 + 5 * panelW + 4 * gap;
+  const H = headH + panelH + margin;
+  const title = `${round ? round + "회 · " : ""}오늘의 번호${sheets > 1 ? ` (${sheetNo}/${sheets})` : ""}`;
+  const parts = [
+    `<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="10" class="slip-paper"/>`,
+    `<text x="${margin}" y="20" class="slip-title">${title}</text>`,
+    `<text x="${W - margin}" y="20" text-anchor="end" class="slip-note">참고용 이미지 · 실제 구매 용지가 아닙니다</text>`,
+  ];
+  "ABCDE".split("").forEach((letter, g) => {
+    const x0 = margin + g * (panelW + gap);
+    const picked = new Set(games[g] || []);
+    parts.push(`<rect x="${x0}" y="${headH}" width="${panelW}" height="${panelH}" rx="6" class="slip-panel"/>`);
+    parts.push(`<text x="${x0 + panelW / 2}" y="${headH + 13}" text-anchor="middle" class="slip-game">${letter}</text>`);
+    for (let n = 1; n <= 45; n++) {
+      const x = x0 + pad + ((n - 1) % 7) * (cw + gx);
+      const y = headH + labelH + pad + Math.floor((n - 1) / 7) * (ch + gy);
+      const on = picked.has(n) ? " on" : "";
+      parts.push(`<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="2" class="slip-cell${on}"/>`);
+      parts.push(`<text x="${x + cw / 2}" y="${y + ch / 2 + 3.5}" text-anchor="middle" class="slip-num${on}">${n}</text>`);
+    }
+  });
+  const label = `${title}: ` + games.map((g, i) => `${"ABCDE"[i]} ${g.join(", ")}`).join(" / ");
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">${parts.join("")}</svg>`;
+}
+function buildSlips(picks, round) {
+  const wrap = el("div", "slips");
+  const sheets = Math.ceil(picks.length / 5);
+  for (let s = 0; s < sheets; s++) {
+    const slip = el("div", "slip");
+    slip.innerHTML = slipSvg(picks.slice(s * 5, s * 5 + 5), round, s + 1, sheets); // 숫자와 고정 문구만 들어간다
+    wrap.appendChild(slip);
+  }
+  return wrap;
 }
 
 /* 오늘의 번호 설명(태그 + 문장). 화면 카드와 PDF 인쇄본이 같이 쓴다. */
@@ -566,7 +705,7 @@ async function renderTodayPicks() {
   }
 
   const head = el("div", "today-head");
-  head.appendChild(el("span", "muted", `${todayPicks.length}개 선택됨`));
+  head.appendChild(el("span", "muted", `${todayRound ? todayRound + "회 · " : ""}${todayPicks.length}개 선택됨`));
   const copyAll = el("button", "small-btn", "전체 복사");
   copyAll.type = "button";
   copyAll.addEventListener("click", () => copyText(
@@ -578,6 +717,7 @@ async function renderTodayPicks() {
   headActions.append(copyAll, pdfBtn);
   head.appendChild(headActions);
   todayEl.appendChild(head);
+  todayEl.appendChild(buildSlips(todayPicks, todayRound));
 
   const list = el("div", "stack");
   const draw = () => list.replaceChildren(...todayPicks.map((p, i) => buildTodayCard(p, i)));
@@ -652,15 +792,7 @@ function buildComboCard(combo, titleText, cat, indexTag) {
       "다만 다른 사람이 이 조합을 고를 가능성이 낮아서, 당첨 시 상금을 나눠 가질 인원이 줄어들 수 있습니다."));
     details.appendChild(traitsEl);
   }
-  const toggle = el("button", "details-toggle", "세부정보 보기");
-  toggle.type = "button";
-  toggle.setAttribute("aria-expanded", "false");
-  toggle.addEventListener("click", () => {
-    details.hidden = !details.hidden;
-    toggle.textContent = details.hidden ? "세부정보 보기" : "세부정보 닫기";
-    toggle.setAttribute("aria-expanded", String(!details.hidden));
-  });
-  card.append(toggle, details);
+  card.append(detailsToggle(details, "세부정보"), details);
   return card;
 }
 
@@ -899,8 +1031,42 @@ const drawRoundInput = $("draw-round");
 const checkError = $("check-error");
 const checkResults = $("check-results");
 
+function winsText(ranks) {
+  const parts = [1, 2, 3, 4, 5].filter(r => ranks[r]).map(r => `${r}등 ${fmtInt(ranks[r])}개`);
+  return parts.length ? parts.join(" · ") : "당첨된 조합 없음";
+}
+
+let picksResultReq = 0;
+async function loadPicksResult(round) {
+  const box = $("picks-result");
+  const req = ++picksResultReq;
+  let data;
+  try {
+    data = await api(`/api/picks/results?round=${round}`);
+  } catch {
+    if (req === picksResultReq) box.hidden = true; // 집계 저장소가 없으면 카드를 숨긴다
+    return;
+  }
+  if (req !== picksResultReq) return;
+  box.replaceChildren(el("h3", "chart-title", `${round}회 이용자 당첨 결과`));
+  if (!data.combos) {
+    box.appendChild(el("p", "muted", "이 회차에 모인 오늘의 번호가 없습니다."));
+  } else {
+    box.appendChild(el("p", "picks-line", `이용자 ${fmtInt(data.participants)}명이 오늘의 번호 ${fmtInt(data.combos)}개를 골랐습니다.`));
+    if (!data.announced) {
+      box.appendChild(el("p", "muted", "당첨 발표 뒤에 결과가 게시됩니다."));
+    } else {
+      const row = el("div", "tag-row");
+      [1, 2, 3, 4, 5].forEach(r => row.appendChild(el("span", "pill-tag" + (data.ranks[r] ? " hit" : ""), `${r}등 ${fmtInt(data.ranks[r])}개`)));
+      box.appendChild(row);
+    }
+  }
+  box.hidden = false;
+}
+
 function renderDraw(draw) {
   shownDraw = draw;
+  loadPicksResult(draw.round);
   drawRoundInput.value = draw.round;
   $("draw-date").textContent = draw.draw_date;
   const balls = $("draw-balls");
@@ -1503,6 +1669,20 @@ function renderHero(latest) {
   setInterval(tick, 60e3);
 }
 
+async function renderHeroUsers(lastRound, openRound) {
+  try {
+    const [last, open] = await Promise.all([
+      api(`/api/picks/results?round=${lastRound}`),
+      api(`/api/picks/results?round=${openRound}`),
+    ]);
+    const parts = [];
+    if (last.combos && last.announced) parts.push(`지난 ${last.round}회 이용자 당첨: ${winsText(last.ranks)}`);
+    if (open.combos) parts.push(`${open.round}회 오늘의 번호 ${fmtInt(open.combos)}개 모이는 중`);
+    $("hero-users").textContent = parts.join(" · ");
+    $("hero-users").hidden = !parts.length;
+  } catch { /* 집계 저장소가 없으면 조용히 숨긴다 */ }
+}
+
 /* ---------- 초기화 ---------- */
 (async function init() {
   try {
@@ -1510,6 +1690,12 @@ function renderHero(latest) {
     latestRound = latest.round;
     renderHero(latest);
     renderDraw(latest);
+    syncPickRound()
+      .then(openRound => {
+        if (document.body.dataset.tab === "cart") renderCart(); // 회차가 바뀌어 비웠으면 다시 그린다
+        return renderHeroUsers(latest.round, openRound);
+      })
+      .catch(() => { /* 회차를 못 받아도 오늘의 번호는 이 기기에 그대로 */ });
   } catch {
     $("data-status").textContent = "당첨 번호를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.";
     /* 데이터가 없어도 생성 화면은 에러 메시지로 안내된다 */
