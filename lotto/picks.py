@@ -91,6 +91,14 @@ def replace_picks(client_id: str, round_no: int, combos: list[list[int]]) -> int
     return _run(work)
 
 
+def device_picks(client_id: str, round_no: int) -> list[list[int]]:
+    """이 기기가 그 회차에 남긴 오늘의 번호. 회차가 넘어가면 화면에서는 비워지므로 당첨 확인은 여기서 꺼낸다."""
+    rows = _run(lambda conn, ph: conn.execute(
+        f"SELECT numbers FROM user_picks WHERE client_id = {ph} AND round = {ph} ORDER BY numbers",
+        (client_id, round_no)).fetchall())
+    return [[int(n) for n in numbers.split(",")] for (numbers,) in rows]
+
+
 def round_summary(round_no: int) -> dict:
     """그 회차에 모인 조합 수·참여 기기 수. 발표된 회차면 등수별 당첨 조합 수까지. 번호·기기 정보는 내보내지 않는다."""
     rows = _run(lambda conn, ph: conn.execute(

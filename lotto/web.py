@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from .analysis import summarize
 from .backtest import run_backtest
 from .check import check_tickets, get_draw, recent_draws, ticket_history
-from .picks import StoreError, open_round, replace_picks, round_summary
+from .picks import StoreError, device_picks, open_round, replace_picks, round_summary
 from .simulate import simulate_purchases
 from .generate import (
     MAX_SUM,
@@ -233,6 +233,22 @@ def api_put_picks(req: PicksRequest) -> dict:
     except StoreError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {"round": round_no, "count": count}
+
+
+class MyPicksRequest(BaseModel):
+    client_id: str
+    round: int
+
+
+@app.post("/api/picks/mine")
+def api_my_picks(req: MyPicksRequest) -> dict:
+    """이 기기가 그 회차에 고른 오늘의 번호. 기기 식별자가 주소(접속 기록)에 남지 않게 본문으로 받는다."""
+    if not CLIENT_ID.fullmatch(req.client_id):
+        raise HTTPException(status_code=400, detail="기기 식별자가 올바르지 않습니다")
+    try:
+        return {"round": req.round, "numbers": device_picks(req.client_id, req.round)}
+    except StoreError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.get("/api/picks/results")

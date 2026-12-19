@@ -79,6 +79,16 @@ class PicksStoreTest(unittest.TestCase):
         self.assertEqual((summary["combos"], summary["participants"]), (1, 1))
         self.assertNotIn("ranks", summary)
 
+    def test_mine_returns_only_this_device_round(self):
+        replace_picks("device-gggg", 1000, [[7, 8, 9, 10, 11, 12], [1, 2, 3, 4, 5, 6]])
+        replace_picks("device-gggg", 1001, [[20, 21, 22, 23, 24, 25]])
+        replace_picks("device-hhhh", 1000, [[30, 31, 32, 33, 34, 35]])
+        mine = self.client.post("/api/picks/mine", json={"client_id": "device-gggg", "round": 1000}).json()
+        self.assertEqual(mine["numbers"], [[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]])
+        none = self.client.post("/api/picks/mine", json={"client_id": "device-iiii", "round": 1000}).json()
+        self.assertEqual(none["numbers"], [])
+        self.assertEqual(self.client.post("/api/picks/mine", json={"client_id": "x", "round": 1000}).status_code, 400)
+
     def test_put_rejects_bad_input(self):
         good = [1, 2, 3, 4, 5, 6]
         self.assertEqual(self.client.put("/api/picks", json={"client_id": "x", "numbers": [good]}).status_code, 400)

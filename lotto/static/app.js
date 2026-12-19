@@ -1169,6 +1169,25 @@ $("cart-check").addEventListener("click", async () => {
     checkError.textContent = err.message;
   }
 });
+// 회차가 넘어가면 화면의 오늘의 번호는 비워지므로, 서버에 남은 이 기기의 그 회차 번호로 확인한다
+$("today-check").addEventListener("click", async () => {
+  if (!shownDraw) return;
+  const round = shownDraw.round;
+  try {
+    const { numbers } = await api("/api/picks/mine", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ client_id: clientId(), round }),
+    });
+    if (!numbers.length) {
+      checkError.textContent = `${round}회에 이 기기에서 오늘의 번호로 고른 조합이 없습니다.`;
+      return;
+    }
+    await runCheck(numbers, "내 오늘의 번호");
+  } catch (err) {
+    checkError.textContent = err.message;
+  }
+});
 tabLoaders.check = () => { if (!shownDraw) loadDraw(null); };
 
 /* ---------- 차트 공통 ---------- */
