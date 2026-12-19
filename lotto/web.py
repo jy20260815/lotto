@@ -1,11 +1,15 @@
 import hashlib
 import re
 from pathlib import Path
+from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from fastapi.responses import JSONResponse
+
+from . import honors
 
 from .analysis import summarize
 from .backtest import run_backtest
@@ -204,6 +208,7 @@ CLIENT_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
 class PicksRequest(BaseModel):
     client_id: str
     numbers: list[list[int]]
+    source: Literal["today", "cart"] = "today"
 
 
 def _open_round() -> tuple[int, str]:
@@ -223,13 +228,13 @@ def api_picks_round() -> dict:
 
 @app.put("/api/picks")
 def api_put_picks(req: PicksRequest) -> dict:
-    """이 기기의 오늘의 번호(열린 회차)를 통째로 바꾼다. 0개면 모두 해제."""
+    """열린 회차의 오늘의 번호 또는 장바구니 집계 목록을 교체한다. 0개면 해당 목록만 해제."""
     if not CLIENT_ID.fullmatch(req.client_id):
         raise HTTPException(status_code=400, detail="기기 식별자가 올바르지 않습니다")
     _validate_tickets(req.numbers, min_count=0)
     round_no, _ = _open_round()
     try:
-        count = replace_picks(req.client_id, round_no, req.numbers)
+        count = replace_picks(req.client_id, round_no, req.numbers, cart=req.source == "cart")
     except StoreError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {"round": round_no, "count": count}
@@ -263,6 +268,50 @@ def api_picks_results(round: int | None = None) -> dict:
         return round_summary(round)
     except StoreError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+class Device(BaseModel):
+    client_id: str = Field(pattern=r"^[A-Za-z0-9-]{8,64}$")
+
+
+class Visibility(Device):
+    enabled: bool
+
+
+class Proof(Device):
+    round: int
+    rank: int = Field(ge=1, le=5)
+    photo: str = Field(max_length=2_000_000)
+
+
+@app.exception_handler(StoreError)
+async def unavailable(request, exc):
+    return JSONResponse({"detail": str(exc)}, status_code=503)
+
+
+@app.get("/api/honors")
+def public_history():
+    return honors.records()
+
+
+@app.post("/api/honors/mine")
+def my_history(req: Device):
+    return honors.records(req.client_id)
+
+
+@app.put("/api/honors/visibility")
+def visibility(req: Visibility):
+    return {"code": honors.set_public(req.client_id, req.enabled)}
+
+
+@app.post("/api/honors/proof")
+def proof(req: Proof):
+    try:
+        if not honors.submit(req.client_id, req.round, req.rank, req.photo):
+            raise HTTPException(409, "공개 설정과 기존 인증 상태를 확인해 주세요.")
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"status": "pending"}
 
 
 @app.get("/api/stats")

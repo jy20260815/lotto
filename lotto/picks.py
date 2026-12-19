@@ -18,7 +18,7 @@ SATURDAY = 5
 LOCAL_DB = Path(__file__).resolve().parent.parent / "data" / "user_picks.db"
 
 SCHEMA = """
-CREATE TABLE IF NOT EXISTS user_picks (
+CREATE TABLE IF NOT EXISTS {table} (
     client_id TEXT NOT NULL,
     round INTEGER NOT NULL,
     numbers TEXT NOT NULL,
@@ -60,7 +60,8 @@ def _run(work):
     except Exception as exc:
         raise StoreError("이용자 번호 저장소에 연결하지 못했습니다") from exc
     try:
-        conn.execute(SCHEMA)
+        for table in ("user_picks", "cart_picks"):
+            conn.execute(SCHEMA.format(table=table))
         result = work(conn, ph)
         conn.commit()
         return result
@@ -74,16 +75,17 @@ def _key(numbers: list[int]) -> str:
     return ",".join(str(n) for n in sorted(numbers))
 
 
-def replace_picks(client_id: str, round_no: int, combos: list[list[int]]) -> int:
-    """이 기기의 이 회차 오늘의 번호를 통째로 바꾼다. 저장한 조합 수를 돌려준다."""
+def replace_picks(client_id: str, round_no: int, combos: list[list[int]], *, cart: bool = False) -> int:
+    """오늘의 번호와 집계에 참여한 장바구니는 따로 갱신한다."""
+    table = "cart_picks" if cart else "user_picks"
     keys = sorted({_key(c) for c in combos})
     stamp = datetime.now(KST).isoformat(timespec="seconds")
 
     def work(conn, ph):
-        conn.execute(f"DELETE FROM user_picks WHERE client_id = {ph} AND round = {ph}", (client_id, round_no))
+        conn.execute(f"DELETE FROM {table} WHERE client_id = {ph} AND round = {ph}", (client_id, round_no))
         for key in keys:
             conn.execute(
-                f"INSERT INTO user_picks (client_id, round, numbers, created_at) VALUES ({ph}, {ph}, {ph}, {ph})",
+                f"INSERT INTO {table} (client_id, round, numbers, created_at) VALUES ({ph}, {ph}, {ph}, {ph})",
                 (client_id, round_no, key, stamp),
             )
         return len(keys)
@@ -102,7 +104,9 @@ def device_picks(client_id: str, round_no: int) -> list[list[int]]:
 def round_summary(round_no: int) -> dict:
     """그 회차에 모인 조합 수·참여 기기 수. 발표된 회차면 등수별 당첨 조합 수까지. 번호·기기 정보는 내보내지 않는다."""
     rows = _run(lambda conn, ph: conn.execute(
-        f"SELECT client_id, numbers FROM user_picks WHERE round = {ph}", (round_no,)).fetchall())
+        f"SELECT client_id, numbers FROM user_picks WHERE round = {ph} "
+        f"UNION SELECT client_id, numbers FROM cart_picks WHERE round = {ph}",
+        (round_no, round_no)).fetchall())
     summary = {
         "round": round_no,
         "combos": len(rows),

@@ -67,7 +67,22 @@
       <p class="hero-win-detail" id="hero-win-detail"></p>
     </div>
     <p class="hero-users" id="hero-users" hidden></p>
+    <div class="prize-news" id="prize-news">
+      <strong>축하합니다! 제1255회 4등·5등 당첨!</strong>
+      <span>91DF님 · 실제 구매 제보 · 미인증</span>
+    </div>
+    <details class="honors" id="honors">
+      <summary>당첨 명예의 전당</summary>
+      <p class="hint">자동 대조는 저장한 조합 기준입니다. 구매 인증은 운영자가 사진을 확인한 등수에만 표시합니다.</p>
+      <div id="honors-list"></div>
+    </details>
   </section>
+  <dialog class="help-dialog" id="personal-win" aria-labelledby="personal-title">
+    <h2 id="personal-title">축하합니다! 내 조합이 당첨됐어요</h2>
+    <div id="personal-summary"></div>
+    <p class="hint">저장한 조합을 자동 대조한 결과입니다. 구매한 복권도 확인해 주세요.</p>
+    <form method="dialog"><button class="cta-btn">확인</button></form>
+  </dialog>
 
   <nav class="tabs" role="tablist" aria-label="메뉴">
     <button class="tab" role="tab" type="button" data-tab="generate" aria-selected="true" aria-label="번호 생성"><span class="tab-icon"><svg class="i" aria-hidden="true"><use href="#i-dices"/></svg></span><span class="tab-long">번호 생성</span><span class="tab-short">생성</span></button>
@@ -282,7 +297,17 @@
   <!-- ================= 장바구니 ================= -->
   <section class="panel" id="panel-cart" role="tabpanel" hidden>
     <p class="hint top">생성 화면에서 마음에 드는 조합의 "담기" 버튼을 누르면 그 조합 전체가 여기 저장됩니다. 그중 마음에 드는 조합을 원하는 만큼 오늘의 번호로 골라보세요.</p>
-    <p class="hint device-note">장바구니와 즐겨찾기는 이 기기에만 저장되고 다른 사람에게 보이지 않습니다. 오늘의 번호는 이용자 당첨 집계를 위해 번호만 익명으로 모읍니다 · 기기 코드 <b id="device-code"></b></p>
+    <label class="check-row"><input type="checkbox" id="share-cart"> 장바구니도 당첨 배너 집계에 포함</label>
+    <p class="hint device-note">오늘의 번호와 위 옵션을 켠 장바구니 조합은 회차별로 익명 기기 ID와 함께 서버에 저장됩니다. 배너에는 등수와 조합 수만 공개됩니다. 즐겨찾기는 이 기기에만 저장됩니다 · 기기 코드 <b id="device-code"></b></p>
+    <p class="hint" id="cart-sync" role="status" hidden></p>
+    <details class="honors" id="my-honors">
+      <summary>내 당첨 기록 · 구매 인증</summary>
+      <label class="check-row"><input type="checkbox" id="public-consent" disabled> 명예의 전당에 내 당첨 기록 공개</label>
+      <p class="hint">동의하면 별도 공개 코드와 과거·향후 당첨 회차, 등수, 조합 수를 게시합니다. 해제하면 코드를 숨기고 검토 중인 사진을 삭제합니다.</p>
+      <p id="public-status" class="hint" role="status"></p>
+      <p class="hint" id="proof-info" hidden>회차와 당첨 조합이 보이도록 사진을 잘라 주세요. QR 코드, 바코드, 일련번호와 개인정보를 가린 뒤 제출하세요. 운영자만 사진을 검토하며 처리 후 서버에서 삭제합니다.</p>
+      <div id="my-list"></div>
+    </details>
     <h2 class="section-title">오늘의 나의 번호</h2>
     <p class="hint today-hint">토요일 20:00 판매가 마감되면 오늘의 번호는 비워집니다. 계속 쓰고 싶은 번호는 ☆ 즐겨찾기에 보관하세요.</p>
     <div id="today-pick"></div>

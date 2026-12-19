@@ -67,6 +67,61 @@ class PicksStoreTest(unittest.TestCase):
         self.assertEqual((summary["combos"], summary["participants"]), (4, 2))
         self.assertEqual(summary["ranks"], {"1": 1, "2": 0, "3": 0, "4": 2, "5": 0})
 
+    def test_cart_banner_counts_each_device_combo_once(self):
+        draw = get_draw()
+        first = draw["numbers"]
+        second = first[:5] + [draw["bonus"]]
+        body = {"client_id": "device-cart", "source": "cart", "numbers": [first[::-1], second]}
+        with mock.patch("lotto.web._open_round", return_value=(draw["round"], "")):
+            self.assertEqual(self.client.put("/api/picks", json=body).json()["count"], 2)
+            self.assertEqual(round_summary(draw["round"])["ranks"][2], 1)
+            replace_picks("device-cart", draw["round"], [first])
+            summary = round_summary(draw["round"])
+            self.assertEqual((summary["participants"], summary["combos"]), (1, 2))
+            self.assertEqual(summary["ranks"], {1: 1, 2: 1, 3: 0, 4: 0, 5: 0})
+            self.assertEqual(picks.device_picks("device-cart", draw["round"]), [sorted(first)])
+            self.client.put("/api/picks", json={**body, "numbers": []})
+            self.assertEqual(round_summary(draw["round"])["combos"], 1)
+
+    def test_honors_consent_and_private_review(self):
+        import base64
+        import io
+        from PIL import Image
+        from lotto import honors
+        draw = get_draw()
+        rnd = draw["round"]
+        device = {"client_id": "test-secret-device"}
+        replace_picks(device["client_id"], rnd, [draw["numbers"]])
+        public = lambda: self.client.get("/api/honors").json()["history"][0]
+        self.assertEqual(public()["entries"], [])
+        self.assertEqual(public()["ranks"], {"1": 1})
+        self.assertFalse(self.client.post("/api/honors/mine", json={"client_id":"other-device"}).json()["history"])
+        change = lambda enabled: self.client.put("/api/honors/visibility", json={**device, "enabled":enabled}).json()["code"]
+        code = change(True)
+        self.assertEqual(public()["entries"][0]["code"], code)
+        self.assertNotIn(device["client_id"], str(public()))
+        buf = io.BytesIO()
+        Image.new("RGB", (25, 25)).save(buf, "JPEG")
+        body = {**device, "round":rnd, "rank":1, "photo":base64.b64encode(buf.getvalue()).decode()}
+        post = lambda **changes: self.client.post("/api/honors/proof", json={**body, **changes})
+        self.assertEqual(post(rank=2).status_code, 400)
+        self.assertEqual(post(photo="bad").status_code, 400)
+        self.assertEqual(post().status_code, 200)
+        self.assertEqual(post().status_code, 409)
+        self.assertIsNone(public()["entries"][0]["status"])
+        pending = lambda: picks._run(lambda conn, ph: conn.execute("SELECT review_id FROM prize_reviews WHERE photo IS NOT NULL").fetchall())
+        change(False)
+        self.assertEqual(pending(), [])
+        self.assertEqual(post().status_code, 400)
+        change(True)
+        self.assertEqual(post().status_code, 200)
+        self.assertEqual(honors.review(pending()[0][0], True), 1)
+        self.assertEqual(pending(), [])
+        self.assertEqual(public()["entries"][0]["status"], "verified")
+        self.assertEqual(post().status_code, 409)
+        change(False)
+        self.assertEqual(public()["entries"], [])
+
     def test_put_replaces_this_device_only(self):
         body = {"client_id": "device-cccc", "numbers": [[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]]}
         res = self.client.put("/api/picks", json=body).json()

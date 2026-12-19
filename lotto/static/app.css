@@ -710,8 +710,23 @@ details.table-view .table-wrap { margin-top: 0.5rem; max-height: 320px; overflow
 .hero-users { margin: 0.3rem 0 0; font-size: 0.82rem; font-weight: 600; color: var(--accent); }
 /* 이용자 당첨 띠: 사이트에서 가장 눈에 띄는 알림 */
 .hero-win { margin-top: 0.8rem; padding: 0.8rem 1rem; border-radius: 14px; background: var(--accent); color: var(--accent-ink); }
-.hero-win-title { margin: 0; font-size: 1.05rem; font-weight: 800; letter-spacing: -0.02em; }
+.hero-win-title { margin: 0; font-size: 1.1rem; font-weight: 800; letter-spacing: -0.02em; word-break: keep-all; text-wrap: balance; }
 .hero-win-detail { margin: 0.2rem 0 0; font-size: 0.84rem; opacity: 0.9; }
+.prize-news {
+  display: grid; gap: .28rem; align-items: center; padding: .85rem 1rem;
+  margin-top: .75rem; border-radius: 14px; border: 1px solid var(--border);
+  background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 14%, var(--card)), var(--card));
+  word-break: keep-all;
+}
+.prize-news strong { color: var(--accent); }
+.prize-news span { font-size: .83rem; color: var(--desc); }
+.prize-news button { grid-column: 2; grid-row: 1 / 3; white-space: nowrap; }
+.honors { margin: .8rem 0; font-size: .9rem; }
+.honors summary { color: var(--accent); font-weight: 700; cursor: pointer; }
+.honor-row { padding: .85rem 0; border-top: 1px solid var(--border); }
+.honor-row p { margin: .4rem 0; color: var(--desc); }
+.proof-form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.proof-form input { max-width: 100%; }
 .win-headline { margin: 0 0 0.5rem; font-size: 1.05rem; font-weight: 800; color: var(--accent); }
 .today-tags { margin: 0.8rem 0 0; }
 .today-desc { margin: 0.6rem 0 0; padding-left: 1.1rem; font-size: 0.82rem; color: var(--desc); line-height: 1.65; }

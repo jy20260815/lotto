@@ -336,6 +336,7 @@ function findCartIndex(numbers) {
 }
 function persistCart() {
   storageSet(CART_KEY, JSON.stringify(cart));
+  if (shareCart.checked) syncCart();
   cartBadge.textContent = cart.length;
   document.querySelectorAll(".cart-btn[data-numbers]").forEach(updateCartBtn);
 }
@@ -351,6 +352,40 @@ function clientId() {
     storageSet(CLIENT_KEY, id);
   }
   return id;
+}
+
+const shareCart = $("share-cart");
+const SHARE_CART_KEY = "lotto_share_cart";
+shareCart.checked = storageGet(SHARE_CART_KEY) === "on";
+let cartChain = Promise.resolve();
+shareCart.addEventListener("change", () => {
+  storageSet(SHARE_CART_KEY, shareCart.checked ? "on" : "removing");
+  syncCart();
+});
+
+function syncCart() {
+  const status = $("cart-sync");
+  const enabled = shareCart.checked;
+  const numbers = enabled ? cart.slice(0, 50) : [];
+  status.hidden = false;
+  status.textContent = "장바구니 집계를 갱신하고 있습니다.";
+  const job = cartChain = cartChain.then(async () => {
+    try {
+      const res = await api("/api/picks", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ client_id: clientId(), source: "cart", numbers }),
+      });
+      if (job !== cartChain) return;
+      if (!enabled) storageSet(SHARE_CART_KEY, "off");
+      status.textContent = enabled
+        ? `${res.round}회 장바구니 ${res.count}개 집계 중${cart.length > 50 ? " (먼저 담은 50개까지)" : ""}`
+        : `${res.round}회 장바구니 집계를 해제했습니다.`;
+    } catch {
+      if (job === cartChain) status.textContent = "장바구니 집계 변경에 실패했습니다. 새로고침하면 다시 시도합니다.";
+    }
+  });
+  return job;
 }
 
 // 오늘의 번호가 바뀔 때마다 서버에 전체 목록을 보낸다. 순서대로 보내서 마지막 상태가 남게 한다.
@@ -377,6 +412,7 @@ async function syncPickRound() {
   todayRound = round;
   persistTodayPicks();
   if (carried) pushTodayPicks();
+  if (shareCart.checked || storageGet(SHARE_CART_KEY) === "removing") await syncCart();
   return round;
 }
 
@@ -1051,9 +1087,9 @@ async function loadPicksResult(round) {
   if (req !== picksResultReq) return;
   box.replaceChildren(el("h3", "chart-title", `${round}회 이용자 당첨 결과`));
   if (!data.combos) {
-    box.appendChild(el("p", "muted", "이 회차에 모인 오늘의 번호가 없습니다."));
+    box.appendChild(el("p", "muted", "이 회차에 집계된 조합이 없습니다."));
   } else {
-    box.appendChild(el("p", "picks-line", `이용자 ${fmtInt(data.participants)}명이 오늘의 번호 ${fmtInt(data.combos)}개를 골랐습니다.`));
+    box.appendChild(el("p", "picks-line", `참여 기기 ${fmtInt(data.participants)}대 · 오늘의 번호와 장바구니 총 ${fmtInt(data.combos)}개 조합`));
     if (!data.announced) {
       box.appendChild(el("p", "muted", "당첨 발표 뒤에 결과가 게시됩니다."));
     } else {
@@ -1696,11 +1732,11 @@ async function renderHeroUsers(lastRound, openRound) {
       api(`/api/picks/results?round=${lastRound}`),
       api(`/api/picks/results?round=${openRound}`),
     ]);
-    const won = last.announced && [1, 2, 3, 4, 5].some(r => last.ranks[r]);
+    const won = last.announced && [1, 2, 3, 4, 5].find(r => last.ranks[r]);
+    $("hero-win").hidden = !won;
     if (won) {
-      $("hero-win-title").textContent = `${last.round}회 이용자 당첨되었습니다!`;
-      $("hero-win-detail").textContent = `${winsText(last.ranks)} · 이용자 오늘의 번호 ${fmtInt(last.combos)}개 중`;
-      $("hero-win").hidden = false;
+      $("hero-win-title").textContent = `축하합니다! 제${last.round}회 ${won}등 당첨!`;
+      $("hero-win-detail").textContent = `이용자 장바구니·오늘의 번호 기준 · ${winsText(last.ranks)}`;
       if (storageGet(WIN_SEEN_KEY) !== String(last.round)) {
         storageSet(WIN_SEEN_KEY, String(last.round));
         celebrate();
@@ -1708,11 +1744,158 @@ async function renderHeroUsers(lastRound, openRound) {
     }
     const parts = [];
     if (!won && last.combos && last.announced) parts.push(`지난 ${last.round}회 이용자 당첨: ${winsText(last.ranks)}`);
-    if (open.combos) parts.push(`${open.round}회 오늘의 번호 ${fmtInt(open.combos)}개 모이는 중`);
+    if (open.combos) parts.push(`${open.round}회 이용자 조합 ${fmtInt(open.combos)}개 집계 중`);
     $("hero-users").textContent = parts.join(" · ");
     $("hero-users").hidden = !parts.length;
   } catch { /* 집계 저장소가 없으면 조용히 숨긴다 */ }
 }
+
+/* ---------- 당첨 명예의 전당 ---------- */
+const consent = $("public-consent");
+const reported = $("prize-news").cloneNode(true);
+reported.removeAttribute("id");
+function honorsApi(path, body = {}, method = "POST") {
+  return api("/api/honors/" + path, {
+    method, headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ client_id: clientId(), ...body }),
+  });
+}
+
+function prizeLine(entry) {
+  return (entry.code ? entry.code + "님 · " : "") + entry.rank + "등 " + fmtInt(entry.count) + "개";
+}
+
+async function loadHonors() {
+  const list = $("honors-list");
+  try {
+    const { history } = await api("/api/honors");
+    list.replaceChildren();
+    const totals = {};
+    const news = [];
+    for (const h of history) {
+      for (const [rank, count] of Object.entries(h.ranks)) totals[rank] = (totals[rank] || 0) + count;
+      const block = el("article", "honor-row");
+      block.append(el("strong", null, "제" + h.round + "회 · 자동 대조"), el("p", null, winsText(h.ranks)));
+      for (const e of h.entries) {
+        const verified = e.status === "verified";
+        const line = el("p", null, prizeLine(e));
+        if (verified) line.append(" ", el("span", "pill-tag hit", "구매 인증 1건"));
+        block.append(line);
+        if (h === history[0] || verified) news.push({
+          round: h.round, title: "축하합니다! 제" + h.round + "회 " + e.rank + "등 당첨!",
+          detail: e.code + "님 · " + (verified ? "구매 인증" : "저장 조합 자동 대조"),
+        });
+      }
+      list.append(block);
+    }
+    if (history.length) list.prepend(el("p", "hint", "누적 자동 대조 · " + winsText(totals)));
+    const report = { round: 1255, title: reported.firstElementChild.textContent, detail: reported.lastElementChild.textContent };
+    news.push(report);
+    news.sort((a, b) => b.round - a.round);
+    const banner = $("prize-news");
+    let index = 0;
+    const draw = () => {
+      banner.firstElementChild.textContent = news[index].title;
+      banner.children[1].textContent = news[index].detail;
+    };
+    draw();
+    banner.querySelector("button")?.remove();
+    if (news.length > 1) {
+      const next = el("button", "small-btn", "다음 소식");
+      next.type = "button";
+      next.onclick = () => { index = (index + 1) % news.length; draw(); };
+      banner.append(next);
+    }
+  } catch {
+    list.replaceChildren(el("p", "hint", "자동 대조 기록을 불러오지 못했습니다."));
+  }
+  list.append(reported);
+}
+
+function proofForm(round, rank) {
+  const form = el("form", "proof-form");
+  const input = el("input");
+  input.type = "file";
+  input.accept = "image/jpeg,image/png,image/webp";
+  input.required = true;
+  input.setAttribute("aria-label", round + "회 " + rank + "등 인증 사진");
+  const submit = el("button", "small-btn", "인증 사진 제출");
+  submit.type = "submit";
+  const message = el("span", "hint");
+  message.setAttribute("role", "status");
+  form.append(input, submit, message);
+  form.onsubmit = async event => {
+    event.preventDefault();
+    submit.disabled = true;
+    try {
+      const file = input.files[0];
+      if (file.size > 12000000) throw new Error("12MB 이하의 사진을 선택해 주세요.");
+      const img = await createImageBitmap(file);
+      const scale = Math.min(1, 1400 / Math.max(img.width, img.height));
+      const canvas = el("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      img.close();
+      const photo = canvas.toDataURL("image/jpeg", 0.82).split(",")[1];
+      await honorsApi("proof", { round, rank, photo });
+      form.replaceWith(el("p", "hint", "사진 검토 중"));
+    } catch (err) {
+      message.textContent = "제출 실패 · " + err.message;
+      submit.disabled = false;
+    }
+  };
+  return form;
+}
+
+async function loadMine() {
+  const status = $("public-status");
+  try {
+    const { code, history } = await honorsApi("mine");
+    consent.checked = !!code;
+    consent.disabled = false;
+    status.textContent = code ? "내 공개 코드 · " + code : "현재 비공개입니다.";
+    $("proof-info").hidden = !code || !history.length;
+    const list = $("my-list");
+    list.replaceChildren();
+    if (!history.length) list.append(el("p", "hint", "아직 당첨된 저장 조합이 없습니다."));
+    for (const h of history) {
+      const row = el("article", "honor-row");
+      row.append(el("strong", null, "제" + h.round + "회 · 자동 대조"));
+      for (const e of h.entries) {
+        row.append(el("p", null, prizeLine(e)));
+        if (e.status) row.append(el("span", "pill-tag", { pending: "사진 검토 중", verified: "구매 인증", rejected: "인증 반려" }[e.status]));
+        if (code && (!e.status || e.status === "rejected")) row.append(proofForm(h.round, e.rank));
+      }
+      list.append(row);
+    }
+    const key = "lotto_personal_win_seen";
+    const fresh = history.filter(h => h.round > Number(storageGet(key)));
+    const popup = $("personal-win");
+    if (fresh.length && !popup.open) {
+      $("personal-summary").replaceChildren(...fresh.map(h => el("p", null, h.round + "회 · " + winsText(h.ranks))));
+      popup.showModal();
+      storageSet(key, String(fresh[0].round));
+      celebrate();
+    }
+  } catch {
+    status.textContent = "내 기록을 불러오지 못했습니다. 새로고침해 주세요.";
+  }
+}
+
+consent.onchange = async () => {
+  consent.disabled = true;
+  try {
+    await honorsApi("visibility", { enabled: consent.checked }, "PUT");
+    await Promise.all([loadMine(), loadHonors()]);
+  } catch {
+    consent.checked = !consent.checked;
+    consent.disabled = false;
+    $("public-status").textContent = "공개 설정을 변경하지 못했습니다.";
+  }
+};
+loadHonors();
+loadMine();
 
 /* ---------- 초기화 ---------- */
 (async function init() {
