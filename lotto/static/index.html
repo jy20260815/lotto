@@ -112,7 +112,7 @@
     </div>
     <div class="quick-heading">
       <h2 class="section-title">빠른 생성</h2>
-      <button class="link-btn" type="button" id="jump-ai" hidden>AI 추천 보기 ↓</button>
+      <button class="link-btn" type="button" id="jump-ai">AI 대결과 내 조합 ↓</button>
     </div>
     <div class="quick-box">
       <div class="chip-row" id="chip-row"></div>
@@ -123,25 +123,51 @@
       <div id="info-list"></div>
     </details>
 
-    <section id="ai-picks" aria-labelledby="ai-title" tabindex="-1" hidden>
+    <section id="ai-area" aria-labelledby="ai-heading" tabindex="-1">
       <div class="ai-heading">
-        <h2 class="section-title" id="ai-title"></h2>
-        <time class="muted" id="ai-close"></time>
+        <h2 class="section-title" id="ai-heading">GPT vs Claude</h2>
+        <button type="button" class="link-btn" id="jump-personal">내 조합 뽑기 ↓</button>
       </div>
       <div class="card ai-sheet">
-        <div id="ai-lines"></div>
-        <details class="ai-reasons">
-          <summary>각 모델이 번호를 고른 이유</summary>
-          <div id="ai-reasons"></div>
+        <div id="ai-picks" hidden>
+          <div class="duel-heading">
+            <h3 id="ai-title"></h3>
+            <time class="muted" id="ai-close"></time>
+          </div>
+          <p class="hint" id="duel-guide">두 AI가 직접 고른 번호예요. 회차가 바뀔 때까지 고정됩니다.</p>
+          <div id="ai-lines"></div>
+          <details class="ai-reasons">
+            <summary>각 모델이 번호를 고른 이유</summary>
+            <div id="ai-reasons"></div>
+          </details>
+        </div>
+        <p class="hint" id="duel-status" role="status">공식 대결을 불러오는 중입니다.</p>
+        <details class="ai-record" id="ai-record">
+          <summary>공식 대결 역대 당첨 성적표</summary>
+          <div id="ai-scoreboard" aria-live="polite"></div>
         </details>
       </div>
-      <p class="hint">재미로 보는 추천입니다. 모든 조합의 당첨 확률은 같습니다.</p>
-    </section>
 
-    <details class="card ai-record" id="ai-record">
-      <summary>GPT vs Claude 역대 당첨 성적표</summary>
-      <div id="ai-scoreboard" aria-live="polite"></div>
-    </details>
+      <section class="card personal" id="personal" aria-labelledby="style-title" tabindex="-1">
+        <h3 id="style-title">나만의 조합</h3>
+        <p class="hint">누를 때마다 선택한 AI의 규칙으로 새로 뽑아요. 공식 성적표에는 들어가지 않아요.</p>
+        <div class="personal-choice">
+          <label for="personal-pin">꼭 넣을 번호 <span class="muted">(선택)</span></label>
+          <input type="text" inputmode="numeric" id="personal-pin" placeholder="1~45" autocomplete="off" aria-describedby="personal-error">
+        </div>
+        <p class="form-error" id="personal-error" role="alert"></p>
+        <div class="personal-actions">
+          <button type="button" data-style="Claude" aria-controls="personal-lines">
+            <strong>Claude 뽑기</strong><span>홀짝 번갈아</span>
+          </button>
+          <button type="button" data-style="GPT" aria-controls="personal-lines">
+            <strong>GPT 뽑기</strong><span>다섯 색 골고루</span>
+          </button>
+        </div>
+        <div id="personal-lines" aria-live="polite" aria-relevant="additions"></div>
+      </section>
+      <p class="hint">개인 조합은 이 기기에서 무작위로 생성됩니다. 모든 조합의 당첨 확률은 같습니다.</p>
+    </section>
 
     <h2 class="section-title">직접 설정</h2>
     <div class="card config-card">
@@ -391,6 +417,7 @@
 </div>
 <div class="tooltip" id="tooltip" role="status" hidden></div>
 
+<script src="/static/personal.js?v=dev"></script>
 <script src="/static/app.js?v=dev"></script>
 <script>
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

@@ -1,6 +1,7 @@
 """실행: py -m unittest discover tests  (data/lotto.db를 읽기 전용으로 사용)"""
 
 import random
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -94,7 +95,12 @@ class ApiTest(unittest.TestCase):
         cls.client = TestClient(app)
 
     def test_index_and_static(self):
-        self.assertIn("로또 번호 생성기", self.client.get("/").text)
+        page = self.client.get("/").text
+        self.assertIn("로또 번호 생성기", page)
+        ids = re.findall(r'\sid="([^"]+)"', page)
+        self.assertEqual(len(ids), len(set(ids)), "화면에 같은 id가 중복됩니다")
+        self.assertLess(page.index("/static/personal.js?v="), page.index("/static/app.js?v="))
+        self.assertEqual(self.client.get("/static/personal.js").status_code, 200)
         self.assertEqual(self.client.get("/static/app.js").status_code, 200)
 
     def test_pwa_files(self):

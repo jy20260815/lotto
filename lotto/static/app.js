@@ -528,7 +528,9 @@ async function refreshOpenRound() {
   roundLoading = true;
   clearTimeout(roundTimer);
   roundConfirmed = false;
-  $("ai-picks").hidden = $("jump-ai").hidden = true;
+  $("ai-picks").hidden = true;
+  $("duel-status").hidden = false;
+  $("duel-status").textContent = "공식 대결을 불러오는 중입니다.";
   $("cart-feedback").hidden = true;
   updateJourney();
   try {
@@ -577,6 +579,11 @@ async function refreshOpenRound() {
     }
   } catch {
     roundConfirmed = false;
+    $("duel-status").textContent = "공식 대결을 불러오지 못했습니다. 나만의 조합은 계속 뽑을 수 있어요.";
+    const retry = el("button", "link-btn", "다시 시도");
+    retry.type = "button";
+    retry.onclick = refreshOpenRound;
+    $("duel-status").append(" ", retry);
   } finally {
     roundLoading = false;
     updateJourney();
@@ -619,7 +626,8 @@ function openCart() {
 $("round-action").onclick = () => salesReady() ? openCart() : refreshOpenRound();
 $("cart-action").onclick = () => !salesReady() ? refreshOpenRound() : cart.length ? reveal($("cart-heading")) : showTab("generate");
 $("next-pick").onclick = () => showTab("generate");
-$("jump-ai").onclick = () => reveal($("ai-picks"));
+$("jump-ai").onclick = () => reveal($("ai-area"));
+$("jump-personal").onclick = () => reveal($("personal"));
 
 function isFavorite(numbers) {
   const key = comboKey(numbers);
@@ -1080,7 +1088,7 @@ function aiLine(pick) {
   const balls = el("div", "balls");
   for (const n of pick.numbers) {
     const hit = !pick.matched || pick.matched.includes(n);
-    balls.appendChild(ball(n, "small " + (hit ? ballColorClass(n) : "miss")));
+    balls.appendChild(ball(n, "small " + (hit ? ballColorClass(n) : "miss") + (n === pick.pin ? " pinned" : "")));
   }
   row.append(el("strong", "ai-model", pick.model), balls);
   if (pick.matched) {
@@ -1093,17 +1101,23 @@ function aiLine(pick) {
   return row;
 }
 
+let officialNumbers = [];
 function renderAiPicks({ round, closes_at, ai_picks: picks }) {
+  officialNumbers = (picks || []).map(p => p.numbers);
+  $("duel-status").hidden = true;
+  $("duel-guide").hidden = !picks?.length;
   if (!picks?.length) {
-    $("ai-title").textContent = `제${round}회 AI 추천 준비 중`;
+    $("ai-title").textContent = `제${round}회는 공식 대결이 없습니다`;
     $("ai-close").textContent = "";
-    $("ai-lines").replaceChildren(el("p", "hint", "아직 등록된 추천 번호가 없습니다. 빠른 생성으로 조합을 만들 수 있습니다."));
+    $("ai-close").removeAttribute("datetime");
+    $("ai-lines").replaceChildren(el("p", "hint", "아래에서 두 AI의 규칙으로 나만의 조합을 뽑아 보세요."));
+    $("ai-reasons").replaceChildren();
     $("ai-picks").querySelector(".ai-reasons").hidden = true;
     $("ai-picks").hidden = false;
     return;
   }
-  $("jump-ai").hidden = $("ai-picks").querySelector(".ai-reasons").hidden = false;
-  $("ai-title").textContent = `제${round}회 AI 추천 번호`;
+  $("ai-picks").querySelector(".ai-reasons").hidden = false;
+  $("ai-title").textContent = `제${round}회 공식 대결`;
   const close = $("ai-close");
   close.dateTime = closes_at;
   close.textContent = new Date(closes_at).toLocaleString("ko-KR", {
@@ -1126,9 +1140,56 @@ $("ai-lines").addEventListener("click", event => {
   }
 }, true);
 
+/* ---------- 개인용 스타일 추첨 ---------- */
+const personalPin = $("personal-pin");
+const personalError = $("personal-error");
+const personalLines = $("personal-lines");
+const recentPersonal = [];
+personalPin.addEventListener("input", () => {
+  personalPin.removeAttribute("aria-invalid");
+  personalError.textContent = "";
+});
+function drawPersonal(style) {
+  const value = personalPin.value.trim();
+  if (value && (!/^\d{1,2}$/.test(value) || Number(value) < 1 || Number(value) > 45)) {
+    personalPin.setAttribute("aria-invalid", "true");
+    personalError.textContent = "1~45 중 하나를 입력하거나 빈칸으로 두세요.";
+    personalPin.focus();
+    return;
+  }
+  const pin = value ? Number(value) : null;
+  let numbers;
+  try {
+    numbers = PersonalPicks.draw(style, pin, [...officialNumbers, ...recentPersonal]);
+  } catch {
+    personalError.textContent = "조합을 뽑지 못했습니다. 페이지를 새로고침해 주세요.";
+    return;
+  }
+  personalError.textContent = "";
+  personalPin.removeAttribute("aria-invalid");
+  recentPersonal.unshift(numbers);
+  if (recentPersonal.length > 12) recentPersonal.pop();
+  const result = el("div", "personal-result");
+  result.dataset.model = style;
+  const rule = style === "Claude"
+    ? "홀짝이 번갈아 나오고 이웃한 수는 3 이상 차이 나요."
+    : "다섯 색을 모두 쓰고 끝자리가 여섯 개 다 달라요.";
+  result.append(aiLine({ model: style, numbers, pin }),
+    el("p", "hint", (pin ? `${pin}번 고정 · ` : "") + rule));
+  personalLines.querySelector(`[data-model="${style}"]`)?.remove();
+  personalLines.prepend(result);
+  const nav = window.matchMedia("(max-width: 720px)").matches ? document.querySelector(".tabs").offsetHeight : 0;
+  if (result.getBoundingClientRect().bottom > window.innerHeight - nav) {
+    $("personal").scrollIntoView({ block: "start" });
+  }
+}
+document.querySelectorAll(".personal-actions button").forEach(button => {
+  button.onclick = () => drawPersonal(button.dataset.style);
+});
+
 function renderAiResults({ round, ai_results: results = [] }) {
   $("ai-results").hidden = false;
-  $("ai-result-title").textContent = results.length ? `제${round}회 · 나와 AI 추천 비교` : `제${round}회 · 내 번호`;
+  $("ai-result-title").textContent = results.length ? `제${round}회 · 내 번호와 공식 대결 비교` : `제${round}회 · 내 번호`;
   $("ai-checked").replaceChildren(...results.map(aiLine));
   $("my-comparison").replaceChildren();
 }
@@ -1137,7 +1198,7 @@ function renderAiResults({ round, ai_results: results = [] }) {
 function renderScoreboard({ rounds, models, history }) {
   const box = $("ai-scoreboard");
   box.replaceChildren(el("p", "hint", rounds
-    ? `두 모델이 모두 추천한 ${fmtInt(rounds)}개 회차를 비교했습니다. 회차당 한 조합씩입니다.`
+    ? `공식 번호를 공개한 ${fmtInt(rounds)}개 회차를 비교했습니다. 모델별로 회차당 한 조합씩입니다.`
     : "집계 0회 · 첫 추천 회차의 추첨 결과가 반영되면 성적이 표시됩니다."));
   const table = el("table", "ai-totals");
   table.setAttribute("aria-label", "모델별 추천 번호 누적 성적");
