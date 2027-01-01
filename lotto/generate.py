@@ -39,7 +39,7 @@ class Snapshot:
 class Constraints:
     include: set[int] = field(default_factory=set)
     exclude: set[int] = field(default_factory=set)
-    # 비어 있지 않으면 고정수 외 나머지 번호를 이 후보 안에서만 고른다 (규칙의 고확률/저확률 풀 대신).
+    # 비어 있지 않으면 고정수 외 나머지 번호를 이 후보 안에서만 고른다 (규칙의 고빈도/저빈도 풀 대신).
     pool: set[int] = field(default_factory=set)
     odd_count: int | None = None
     sum_min: int = MIN_SUM
@@ -143,9 +143,9 @@ def _pick(pool, count, exclude, rng):
 
 
 def _compose_3_2_1(high_pool, low_pool, exclude, swing_mode, labels, rng):
-    """고확률 3(고정) + 변동 슬롯 2 + 저확률 1(고정) 구성.
-    swing_mode="independent": 슬롯마다 독립적으로 50% 확률로 고/저 선택.
-    swing_mode="fixed": 변동 슬롯을 고확률 1 + 저확률 1로 고정."""
+    """고빈도 3(고정) + 변동 슬롯 2 + 저빈도 1(고정) 구성.
+    swing_mode="independent": 슬롯마다 고빈도와 저빈도 그룹 중 하나를 각각 50% 확률로 선택.
+    swing_mode="fixed": 변동 슬롯을 고빈도 1 + 저빈도 1로 고정."""
     picks: list[dict] = []
 
     for row in _pick(high_pool, 3, exclude, rng):
@@ -259,12 +259,12 @@ def _rule_picks(slot_rule: str, snapshot: Snapshot, exclude: set[int], rng) -> l
 
     if slot_rule == "all_high":
         return [
-            {"number": r["number"], "ratio": r["ratio"], "source": "고확률(전체 6개)"}
+            {"number": r["number"], "ratio": r["ratio"], "source": "고빈도(전체 6개)"}
             for r in _pick(high_pool, 6, exclude, rng)
         ]
     if slot_rule == "all_low":
         return [
-            {"number": r["number"], "ratio": r["ratio"], "source": "저확률(전체 6개)"}
+            {"number": r["number"], "ratio": r["ratio"], "source": "저빈도(전체 6개)"}
             for r in _pick(low_pool, 6, exclude, rng)
         ]
     if slot_rule == "biased":
@@ -297,10 +297,10 @@ def _rule_picks(slot_rule: str, snapshot: Snapshot, exclude: set[int], rng) -> l
             exclude,
             "fixed",
             {
-                "high_fixed": "고확률(고정 3개 중 하나)",
-                "low_fixed": "저확률(고정 1개)",
-                "high_swing": "고확률(변동 슬롯, 규칙상 고정 배정)",
-                "low_swing": "저확률(변동 슬롯, 규칙상 고정 배정)",
+                "high_fixed": "고빈도(고정 3개 중 하나)",
+                "low_fixed": "저빈도(고정 1개)",
+                "high_swing": "고빈도(변동 슬롯, 규칙상 고정 배정)",
+                "low_swing": "저빈도(변동 슬롯, 규칙상 고정 배정)",
             },
             rng,
         )
@@ -310,10 +310,10 @@ def _rule_picks(slot_rule: str, snapshot: Snapshot, exclude: set[int], rng) -> l
         exclude,
         "independent",
         {
-            "high_fixed": "고확률(고정 3개 중 하나)",
-            "low_fixed": "저확률(고정 1개)",
-            "high_swing": "고확률(변동 슬롯, 50% 확률로 당첨)",
-            "low_swing": "저확률(변동 슬롯, 50% 확률로 당첨)",
+            "high_fixed": "고빈도(고정 3개 중 하나)",
+            "low_fixed": "저빈도(고정 1개)",
+            "high_swing": "고빈도(변동 슬롯, 이 그룹을 50% 확률로 선택)",
+            "low_swing": "저빈도(변동 슬롯, 이 그룹을 50% 확률로 선택)",
         },
         rng,
     )
@@ -325,10 +325,10 @@ def generate_combination(
     constraints: Constraints | None = None,
     rng: random.Random | None = None,
 ) -> dict:
-    """당첨번호 6개 조합을 만든다.
-    - "independent"/"fixed": 전체 누적 출현빈도 상위 15(고확률)·하위 15(저확률) 풀에서
-      3(고정 고확률) + 2(변동 슬롯) + 1(고정 저확률) 구성. 변동 슬롯 규칙은 슬롯모드 참고.
-    - "all_high"/"all_low": 6개 전부 고확률 또는 저확률 풀에서 선택.
+    """로또 번호 6개 조합을 만든다.
+    - "independent"/"fixed": 전체 누적 출현빈도 상위 15(고빈도)·하위 15(저빈도) 풀에서
+      3(고정 고빈도) + 2(변동 슬롯) + 1(고정 저빈도) 구성. 변동 슬롯 규칙은 슬롯모드 참고.
+    - "all_high"/"all_low": 6개 전부 고빈도 또는 저빈도 풀에서 선택.
     - "biased": 위와 같은 3:2:1 구성이지만 전체 누적 대신 최근 window회차 출현빈도
       기준 풀을 사용 ("혹시 편향이 있다면" 가정의 실험 모드, 근거는 약함).
     - "unpopular": 당첨 확률은 다른 조합과 동일하다. 대신 사람들이 실제로 덜 고르는

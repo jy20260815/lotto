@@ -40,7 +40,7 @@
 <div class="connecting" id="connecting" role="status" aria-live="polite">로또 사이트에 접속중입니다. 잠시만 기다려주십시오…</div>
 <main>
   <header class="app-header">
-    <h1>로또 번호 생성기</h1>
+    <h1><span class="brand-mark" aria-hidden="true"><svg class="i"><use href="#i-dices"/></svg></span>로또 번호 생성기</h1>
     <div class="header-actions">
       <button class="pill-btn" id="install-btn" type="button" hidden><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span id="install-label">앱 설치</span></button>
       <button class="icon-btn" id="theme-toggle" type="button" aria-label="라이트 모드로 바꾸기"><svg class="i icon-sun" aria-hidden="true"><use href="#i-sun"/></svg><svg class="i icon-moon" aria-hidden="true"><use href="#i-moon"/></svg></button>
@@ -59,20 +59,28 @@
   </dialog>
 
   <section class="draw-hero" aria-label="최신 당첨 번호">
-    <p class="hero-meta" id="data-status">최신 당첨 번호를 불러오는 중입니다</p>
-    <div class="balls hero-balls" id="hero-balls"></div>
-    <p class="hero-next" id="hero-next"></p>
+    <div class="draw-ticket">
+      <div class="ticket-title">
+        <h2 class="hero-meta" id="data-status">최신 당첨 번호를 불러오는 중입니다</h2>
+        <time id="hero-date"></time>
+      </div>
+      <div class="balls hero-balls" id="hero-balls"></div>
+      <div class="ticket-bottom">
+        <p class="hero-next" id="hero-next"></p>
+        <button type="button" id="hero-check" hidden></button>
+      </div>
+    </div>
     <div class="hero-win" id="hero-win" role="status" hidden>
       <p class="hero-win-title" id="hero-win-title"></p>
       <p class="hero-win-detail" id="hero-win-detail"></p>
     </div>
     <p class="hero-users" id="hero-users" hidden></p>
-    <div class="prize-news" id="prize-news">
-      <strong>축하합니다! 제1255회 4등·5등 당첨!</strong>
-      <span>91DF님 · 실제 구매 제보 · 미인증</span>
-    </div>
     <details class="honors" id="honors">
-      <summary>당첨 명예의 전당</summary>
+      <summary>당첨 소식과 명예의 전당</summary>
+      <div class="prize-news" id="prize-news">
+        <strong>축하합니다! 제1255회 4등·5등 당첨!</strong>
+        <span>91DF님 · 실제 구매 제보 · 미인증</span>
+      </div>
       <p class="hint">자동 대조는 저장한 조합 기준입니다. 구매 인증은 운영자가 사진을 확인한 등수에만 표시합니다.</p>
       <div id="honors-list"></div>
     </details>
@@ -90,21 +98,32 @@
     <button class="tab" role="tab" type="button" data-tab="stats" aria-selected="false" aria-label="통계"><span class="tab-icon"><svg class="i" aria-hidden="true"><use href="#i-chart-column"/></svg></span><span class="tab-long">통계</span><span class="tab-short">통계</span></button>
     <button class="tab" role="tab" type="button" data-tab="backtest" aria-selected="false" aria-label="백테스트"><span class="tab-icon"><svg class="i" aria-hidden="true"><use href="#i-flask-conical"/></svg></span><span class="tab-long">백테스트</span><span class="tab-short">검증</span></button>
     <button class="tab" role="tab" type="button" data-tab="simulate" aria-selected="false" aria-label="구매 시뮬레이션"><span class="tab-icon"><svg class="i" aria-hidden="true"><use href="#i-coins"/></svg></span><span class="tab-long">구매 시뮬레이션</span><span class="tab-short">시뮬</span></button>
-    <button class="tab" role="tab" type="button" data-tab="cart" aria-selected="false" aria-label="장바구니"><span class="tab-icon"><svg class="i" aria-hidden="true"><use href="#i-shopping-basket"/></svg> <span class="badge" id="cart-badge">0</span></span><span class="tab-long">장바구니</span><span class="tab-short">담기</span></button>
+    <button class="tab" role="tab" type="button" data-tab="cart" aria-selected="false" aria-label="장바구니"><span class="tab-icon"><svg class="i" aria-hidden="true"><use href="#i-shopping-basket"/></svg> <span class="badge" id="cart-badge">0</span></span><span class="tab-long">장바구니</span><span class="tab-short">장바구니</span></button>
   </nav>
 
   <!-- ================= 번호 생성 ================= -->
   <section class="panel" id="panel-generate" role="tabpanel">
-    <h2 class="section-title">빠른 생성</h2>
+    <div class="round-status" id="round-status">
+      <div>
+        <strong id="round-name">번호 선택 회차 확인 중</strong>
+        <p id="round-guide" class="hint">조합을 담고 장바구니에서 오늘의 번호를 고르세요.</p>
+      </div>
+      <button class="small-btn" id="round-action" type="button" hidden></button>
+    </div>
+    <div class="quick-heading">
+      <h2 class="section-title">빠른 생성</h2>
+      <button class="link-btn" type="button" id="jump-ai" hidden>AI 추천 보기 ↓</button>
+    </div>
     <div class="quick-box">
       <div class="chip-row" id="chip-row"></div>
+      <p class="form-error" id="quick-error" role="alert"></p>
     </div>
     <details class="card info-box">
       <summary>모드별 설명 보기</summary>
       <div id="info-list"></div>
     </details>
 
-    <section id="ai-picks" aria-labelledby="ai-title" hidden>
+    <section id="ai-picks" aria-labelledby="ai-title" tabindex="-1" hidden>
       <div class="ai-heading">
         <h2 class="section-title" id="ai-title"></h2>
         <time class="muted" id="ai-close"></time>
@@ -174,7 +193,10 @@
       <p class="form-error" id="gen-error" role="alert"></p>
     </div>
 
-    <h2 class="section-title">생성된 조합</h2>
+    <div class="section-head results-heading" id="results-heading" tabindex="-1">
+      <h2 class="section-title" id="result-count">생성된 조합</h2>
+      <button type="button" class="link-btn" id="generate-again" hidden>같은 조건으로 다시 생성</button>
+    </div>
     <div id="results" class="stack">
       <p class="empty-msg">위 칩을 누르거나 "번호 생성하기"를 눌러 조합을 만들어보세요.</p>
     </div>
@@ -182,7 +204,7 @@
 
   <!-- ================= 당첨 확인 ================= -->
   <section class="panel" id="panel-check" role="tabpanel" hidden>
-    <div class="card">
+    <div class="card" id="draw-card" tabindex="-1">
       <div class="draw-nav">
         <button class="ghost-btn" id="draw-prev" type="button" aria-label="이전 회차">‹</button>
         <div class="draw-title">
@@ -193,19 +215,27 @@
         <button class="ghost-btn" id="draw-next" type="button" aria-label="다음 회차">›</button>
       </div>
       <div class="balls draw-balls" id="draw-balls"></div>
+      <div class="draw-caption">
+        <span id="draw-label" role="status"></span>
+        <button type="button" class="link-btn" id="draw-latest">최신 회차로</button>
+      </div>
     </div>
-    <div class="card picks-result" id="picks-result" hidden></div>
+    <p class="form-error" role="alert" id="draw-error"></p>
+    <p id="pending-round" class="hint" hidden></p>
     <section class="card picks-result ai-sheet" id="ai-results" aria-labelledby="ai-result-title" hidden>
       <h2 class="chart-title" id="ai-result-title"></h2>
+      <div id="my-comparison" aria-live="polite"></div>
       <div id="ai-checked"></div>
-      <p class="hint">추천 번호를 추첨 결과와 비교했습니다. 실제 구매 여부는 확인하지 않습니다.</p>
+      <p class="hint">저장한 조합을 기준으로 비교합니다. 실제 구매한 복권은 따로 확인하세요.</p>
+      <button class="link-btn" id="next-pick" type="button">다음 회차 번호 고르기 →</button>
     </section>
+    <div class="card picks-result" id="picks-result" hidden></div>
 
     <h2 class="section-title">번호 입력해서 확인</h2>
     <div class="card">
-      <label class="field-label" for="manual-input">번호 6개를 쉼표나 공백으로 구분해 입력하세요</label>
+      <label class="field-label" for="manual-input">번호 6개를 공백·쉼표로 구분하거나 두 자리씩 붙여 쓰세요.</label>
       <div class="inline-form">
-        <input type="text" id="manual-input" inputmode="numeric" placeholder="예: 3, 11, 19, 27, 34, 42" autocomplete="off">
+        <input type="text" id="manual-input" inputmode="numeric" placeholder="예: 031119273442" autocomplete="off" aria-describedby="check-error">
         <button class="cta-btn compact" id="manual-check" type="button">확인</button>
       </div>
       <p class="form-error" id="check-error" role="alert"></p>
@@ -214,12 +244,12 @@
     <div class="section-head">
       <h2 class="section-title">결과</h2>
       <div class="card-actions">
-        <button class="ghost-btn small" id="today-check" type="button">내 오늘의 번호 확인</button>
-        <button class="ghost-btn small" id="cart-check" type="button">장바구니 전체 확인</button>
+        <button class="ghost-btn small" id="today-check" type="button">내 번호 전체 확인</button>
+        <button class="ghost-btn small" id="cart-check" type="button">장바구니 가상 대조</button>
       </div>
     </div>
-    <div id="check-results" class="stack">
-      <p class="empty-msg">번호를 입력하거나, 위에서 고른 회차에 이 기기에서 고른 오늘의 번호나 장바구니 전체를 확인해보세요.</p>
+    <div id="check-results" class="stack" tabindex="-1">
+      <p class="empty-msg" role="status">회차를 고르고 직접 입력한 번호나 저장한 조합을 확인하세요.</p>
     </div>
   </section>
 
@@ -321,8 +351,24 @@
 
   <!-- ================= 장바구니 ================= -->
   <section class="panel" id="panel-cart" role="tabpanel" hidden>
-    <p class="hint top">생성 화면에서 마음에 드는 조합의 "담기" 버튼을 누르면 그 조합 전체가 여기 저장됩니다. 그중 마음에 드는 조합을 원하는 만큼 오늘의 번호로 골라보세요.</p>
-    <label class="check-row"><input type="checkbox" id="share-cart"> 장바구니도 당첨 배너 집계에 포함</label>
+    <div class="round-status" id="cart-status">
+      <div><strong id="cart-round">장바구니</strong><p class="hint" id="cart-guide"></p></div>
+      <button type="button" class="small-btn" id="cart-action">번호 생성</button>
+    </div>
+    <div class="save-status" id="today-status" hidden>
+      <span id="today-sync" role="status"></span>
+      <button type="button" id="today-retry" class="link-btn" hidden>다시 시도</button>
+    </div>
+    <h2 class="section-title" id="today-heading" tabindex="-1">오늘의 번호</h2>
+    <p class="hint today-hint">토요일 20시에 다음 회차로 바뀝니다. 직전 회차 번호는 이 기기에서 결과 확인용으로 한 회차 더 보관합니다. 계속 쓸 번호는 ☆로 보관하세요.</p>
+    <div id="today-pick"></div>
+    <h2 class="section-title" id="cart-heading" tabindex="-1">담은 조합</h2>
+    <p class="hint today-hint">오늘의 번호로 선택한 조합은 익명 기기 ID와 함께 서버에 저장됩니다. 장바구니에서만 삭제하면 선택은 유지됩니다.</p>
+    <div id="cart-list" class="stack"></div>
+    <h2 class="section-title">즐겨찾는 번호</h2>
+    <div id="fav-list" class="stack"></div>
+    <h2 class="section-title">내 기록과 공개 설정</h2>
+    <label class="check-row"><input type="checkbox" id="share-cart" disabled> 이번 회차 장바구니도 당첨 배너 집계에 포함</label>
     <p class="hint device-note">오늘의 번호와 위 옵션을 켠 장바구니 조합은 회차별로 익명 기기 ID와 함께 서버에 저장됩니다. 배너에는 등수와 조합 수만 공개됩니다. 즐겨찾기는 이 기기에만 저장됩니다 · 기기 코드 <b id="device-code"></b></p>
     <p class="hint" id="cart-sync" role="status" hidden></p>
     <details class="honors" id="my-honors">
@@ -333,16 +379,16 @@
       <p class="hint" id="proof-info" hidden>회차와 당첨 조합이 보이도록 사진을 잘라 주세요. QR 코드, 바코드, 일련번호와 개인정보를 가린 뒤 제출하세요. 운영자만 사진을 검토하며 처리 후 서버에서 삭제합니다.</p>
       <div id="my-list"></div>
     </details>
-    <h2 class="section-title">오늘의 나의 번호</h2>
-    <p class="hint today-hint">토요일 20:00 판매가 마감되면 오늘의 번호는 비워집니다. 계속 쓰고 싶은 번호는 ☆ 즐겨찾기에 보관하세요.</p>
-    <div id="today-pick"></div>
-    <h2 class="section-title">즐겨찾는 번호</h2>
-    <div id="fav-list" class="stack"></div>
-    <h2 class="section-title">담은 조합</h2>
-    <div id="cart-list" class="stack"></div>
   </section>
 </main>
 
+<div id="cart-feedback" class="cart-feedback" hidden>
+  <span role="status" id="cart-message"></span>
+  <button type="button" id="retry-pick" hidden>다시 시도</button>
+  <button type="button" id="register-pick" hidden></button>
+  <button type="button" id="view-cart">장바구니 열기 →</button>
+  <small id="register-info">오늘의 번호로 선택하면 익명 기기 ID와 조합을 서버에 저장합니다.</small>
+</div>
 <div class="tooltip" id="tooltip" role="status" hidden></div>
 
 <script src="/static/app.js?v=dev"></script>

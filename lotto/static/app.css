@@ -101,6 +101,11 @@ button { cursor: pointer; }
 .sprite { display: none; }
 .i { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 .app-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.app-header h1 { display: flex; align-items: center; gap: .55rem; }
+.brand-mark {
+  width: 2rem; height: 2rem; background: var(--accent); color: var(--accent-ink);
+  border-radius: 10px; display: inline-grid; place-content: center;
+}
 h1 { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.03em; margin: 0; }
 .icon-btn {
   width: 2.5rem;
@@ -153,11 +158,34 @@ h1 { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.03em; margin: 0; }
 /* 맨 위 최신 당첨 번호: 이 화면의 주인공은 공 */
 .draw-hero { margin-top: 1.1rem; }
 body[data-tab="check"] .draw-hero { display: none; }
-.hero-meta { margin: 0; font-size: 0.85rem; font-weight: 600; color: var(--desc); }
-.hero-balls { margin: 0.7rem 0 0.6rem; gap: 0.4rem; }
-.hero-balls .ball { width: 2.75rem; height: 2.75rem; font-size: 1.05rem; }
-.hero-next { margin: 0; font-size: 0.82rem; color: var(--muted); }
-
+.draw-ticket {
+  background: radial-gradient(ellipse at 95% 0, #5944ae 0%, transparent 64%), #27224f;
+  padding: 1.25rem 1.5rem 0; border-radius: 18px; color: white; overflow: hidden;
+  box-shadow: 0 5px 12px #22183d17; font-variant-numeric: tabular-nums;
+}
+.ticket-title, .ticket-bottom, .quick-heading, .round-status, .draw-caption, .save-status {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+}
+.ticket-title { flex-wrap: wrap; }
+.hero-meta { margin: 0; font-size: 1.1rem; font-weight: 750; letter-spacing: -.025em; }
+#hero-date { font-size: .83rem; color: #e1dcff; }
+.draw-ticket .hero-balls { display: flex; flex-wrap: nowrap; justify-content: space-between; margin: 1.1rem 0; gap: .28rem; }
+.draw-ticket .hero-balls .ball { width: min(11.8%, 3.25rem); height: auto; aspect-ratio: 1; font-size: clamp(.82rem, 4vw, 1.15rem); }
+.draw-ticket .plus { color: #e1dcff; font-weight: 500; font-size: 1rem; }
+.ticket-bottom { border-top: 1px dashed #ffffff55; min-height: 3.25rem; position: relative; }
+.ticket-bottom::before, .ticket-bottom::after {
+  content: ""; position: absolute; top: -.55rem; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: var(--bg);
+}
+.ticket-bottom::before { left: -2.05rem; }
+.ticket-bottom::after { right: -2.05rem; }
+.hero-next { margin: 0; font-size: .88rem; color: #f2efff; line-height: 1.45; word-break: keep-all; }
+#hero-check { background: none; border: 0; color: white; font-size: .9rem; padding: .7rem 0; font-weight: 700; flex: none; }
+#hero-check:focus-visible { outline-color: white; }
+.draw-hero .honors summary { color: var(--desc); font-size: .85rem; padding-block: .35rem; }
+.draw-hero .hero-win { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+.draw-hero .hero-win-title { font-size: .93rem; }
+.draw-hero .hero-win-detail { color: var(--desc); opacity: 1; }
+body:not([data-tab=generate]) .draw-hero { display: none; }
 .tabs {
   position: sticky;
   top: 0;
@@ -278,31 +306,60 @@ select, input[type="number"], input[type="text"] {
 .inline-form { display: flex; gap: 0.5rem; }
 
 /* ---------- 빠른 생성 ---------- */
-.quick-box {
-  border: 1.5px dashed color-mix(in srgb, var(--accent) 40%, var(--border));
-  background: color-mix(in srgb, var(--accent) 6%, var(--card));
-  border-radius: 14px;
-  padding: 1rem;
+.round-status {
+  border-left: 4px solid var(--accent); background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--border); border-radius: 0 12px 12px 0;
+  margin: .7rem 0 1.2rem; padding: .85rem 1rem; word-break: keep-all;
 }
-.chip-row { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.round-status strong { font-size: .98rem; letter-spacing: -.015em; }
+.round-status .hint { margin: .3rem 0 0; }
+.round-status button, .save-status button { flex: none; min-height: 2.5rem; }
+.quick-heading { margin: 1rem 0 .6rem; }
+.quick-heading .section-title, .results-heading .section-title { margin: 0; }
+.results-heading { margin: 1.5rem 0 .8rem; flex-wrap: wrap; }
+.quick-box { margin: 0; }
+.chip-row { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: .5rem; }
 .chip {
-  --c: var(--accent);
-  border: 1.5px solid var(--c);
-  color: var(--text);
-  background: var(--card);
-  padding: 0.5rem 0.9rem;
-  border-radius: 999px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
+  --c: var(--accent); display: inline-flex; align-items: center; justify-content: center; gap: .38rem;
+  background: var(--card); color: var(--text); min-height: 2.85rem;
+  border: 1px solid var(--border); border-radius: 11px;
+  padding: .45rem .2rem; font-size: .9rem; font-weight: 650; letter-spacing: -.02em; word-break: keep-all;
 }
-.chip::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--c); }
-.chip:hover { background: color-mix(in srgb, var(--c) 16%, var(--card)); }
-.chip:disabled { opacity: 0.5; cursor: default; }
-.chip.hero { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.chip::before { content: ""; width: .47rem; height: .47rem; border-radius: 50%; background: var(--c); flex: none; }
+.chip:hover { background: color-mix(in srgb, var(--c) 10%, var(--card)); border-color: var(--c); }
+.chip:disabled { opacity: .6; cursor: default; }
+.chip.hero {
+  grid-column: 1 / -1; background: var(--accent); color: var(--accent-ink);
+  font-size: 1rem; min-height: 3.1rem; border: 0; font-weight: 750;
+}
 .chip.hero::before { display: none; }
+.chip.hero:hover { filter: brightness(1.09); }
+#quick-error:empty, #draw-error:empty { display: none; }
+#results-heading, #check-results, #ai-picks, #today-heading, #cart-heading, #draw-card, #today-pick { scroll-margin-top: 5rem; }
+#draw-label, .save-status { font-size: .86rem; color: var(--desc); }
+.draw-caption { margin-top: .9rem; }
+.save-status { padding: .8rem 0; line-height: 1.6; }
+#pending-round { padding: .65rem; background: var(--card-strong); border-radius: 8px; }
+#my-comparison { padding-bottom: .8rem; border-bottom: 1px dashed var(--axis); }
+#my-comparison .ai-line { padding: .7rem 0 0; }
+#my-comparison .ai-model, #my-comparison .link-btn { color: var(--accent); }
+#next-pick { margin-top: .55rem; }
+#ai-results .ai-model { align-self: center; }
+#panel-cart .slip-preview { margin: .65rem 0 1rem; }
+.slip-preview summary { cursor: pointer; color: var(--accent); font-weight: 650; padding: .6rem 0; }
+.slip-preview .slip { overflow-x: auto; }
+.slip-preview .slip svg { min-width: 39rem; }
+.cart-feedback {
+  position: fixed; z-index: 23; left: 50%; bottom: 1.25rem; transform: translateX(-50%);
+  width: min(38rem, calc(100% - 1.5rem)); border-radius: 14px;
+  display: flex; flex-wrap: wrap; gap: .3rem .7rem; align-items: center;
+  padding: .8rem 1rem; box-shadow: var(--shadow); border: 1px solid var(--accent);
+  background: var(--card); color: var(--text); font-size: .88rem; font-weight: 650;
+}
+.cart-feedback span { flex: 1 0 auto; max-width: 100%; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.5; }
+.cart-feedback button { color: var(--accent); border: none; font-weight: 700; background: none; min-height: 2.6rem; padding: .4rem; }
+#register-pick { color: var(--accent-ink); background: var(--accent); padding: .55rem .75rem; border-radius: 8px; }
+.cart-feedback small { flex: 1 1 100%; color: var(--desc); font-size: .79rem; line-height: 1.45; word-break: keep-all; }
 
 /* ---------- 회차별 AI 추천 용지 ---------- */
 .ai-heading {
@@ -735,8 +792,47 @@ details.table-view .table-wrap { margin-top: 0.5rem; max-height: 320px; overflow
 }
 .nowrap { white-space: nowrap; }
 
-/* ---------- 오늘의 나의 번호 ---------- */
-.today-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.6rem; font-size: 0.85rem; }
+@media (max-width: 720px) {
+  #results-heading, #check-results, #ai-picks, #today-heading, #cart-heading, #draw-card, #today-pick { scroll-margin-top: .85rem; }
+  .cart-feedback { bottom: calc(5.2rem + env(safe-area-inset-bottom)); }
+  .tab { font-size: .77rem; }
+  .section-head, .card-header-row, .round-status { flex-wrap: wrap; }
+  .round-status > div { flex: 1 1 10rem; }
+  .card-actions { max-width: 100%; }
+  .card-actions .small-btn { min-height: 2.45rem; }
+  .pill-tag { font-size: .76rem; }
+  .draw-ticket { padding: 1rem 1rem 0; }
+  .ticket-bottom::before { left: -1.55rem; }
+  .ticket-bottom::after { right: -1.55rem; }
+  .hero-meta { font-size: 1rem; }
+  .draw-ticket .hero-balls { gap: .15rem; }
+  #hero-date, .hero-next { font-size: .79rem; }
+  .hero-next { padding-block: .35rem; }
+  .cart-feedback span { flex-basis: 100%; }
+  #view-cart { margin-left: auto; }
+}
+@media (max-width: 410px) {
+  .chip { font-size: .8rem; gap: .25rem; }
+  .chip-row { gap: .4rem; }
+  .app-header { gap: .35rem; }
+  .app-header h1 { font-size: 1.08rem; }
+  .round-status { padding: .75rem; }
+  .draw-nav { gap: .35rem; }
+  .draw-title { flex-wrap: wrap; justify-content: center; }
+  .draw-balls { justify-content: space-between; gap: .12rem; }
+  .draw-balls .ball { width: 11.8%; height: auto; aspect-ratio: 1; }
+  #panel-check .section-head .card-actions { justify-content: flex-start; }
+}
+@media (max-width: 350px) {
+  .chip-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .app-header { flex-wrap: wrap; }
+  #register-pick, #view-cart { font-size: .79rem; }
+  .cart-feedback { padding: .6rem; gap: .2rem; }
+  .result-card > .balls, #check-results .balls { gap: .25rem; }
+}
+
+/* ---------- 오늘의 번호 ---------- */
+.today-head { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between; margin-bottom: 0.6rem; font-size: 0.85rem; }
 .today-hint { margin: -0.3rem 0 0.8rem; }
 .fav-btn { min-width: 2.1rem; font-size: 0.95rem; }
 .fav-btn.active { color: #d99a00; border-color: #d99a00; }

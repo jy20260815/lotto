@@ -4,6 +4,7 @@ import random
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -111,6 +112,23 @@ class ApiTest(unittest.TestCase):
     def test_healthz_get_and_head(self):
         self.assertEqual(self.client.get("/healthz").json(), {"ok": True})
         self.assertEqual(self.client.head("/healthz").status_code, 200)
+
+    def test_weekly_describes_frequency_and_group_selection(self):
+        snapshot = snapshot_from_draws([[1, 2, 3, 4, 5, 6]] * 100)
+        with patch("lotto.web.load_snapshot", return_value=snapshot):
+            response = self.client.get("/api/weekly")
+        self.assertEqual(response.status_code, 200)
+        picks = {p["slot_rule"]: p for p in response.json()["picks"]}
+        self.assertEqual(picks["all_high"]["label"], "고빈도만")
+        self.assertEqual(picks["all_low"]["label"], "저빈도만")
+        self.assertEqual(picks["biased"]["label"], "최근 100회 빈도 기준")
+        for rule in ("all_high", "all_low", "fixed", "independent", "biased"):
+            sources = [d["source"] for d in picks[rule]["detail"]]
+            for source in sources:
+                self.assertIn("빈도", source)
+                self.assertNotRegex(source, r"[고저]확률|당첨")
+            if rule == "independent":
+                self.assertEqual(sum("그룹을 50% 확률로 선택" in s for s in sources), 2)
 
     def test_generate_with_constraints(self):
         res = self.client.get("/api/generate?rule=fixed&count=3&include=10&exclude=20,21&odd=3")

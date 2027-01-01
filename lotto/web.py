@@ -17,6 +17,7 @@ from .backtest import run_backtest
 from .check import check_tickets, get_draw, recent_draws, ticket_history
 from .picks import StoreError, device_picks, open_round, replace_picks, round_summary
 from .simulate import simulate_purchases
+from .stats import DEFAULT_RECENT_WINDOW
 from .generate import (
     MAX_SUM,
     MIN_SUM,
@@ -47,9 +48,9 @@ async def revalidate_ui_files(request, call_next):
 CATEGORY_LABELS = {
     "independent": "독립 50:50 방식",
     "fixed": "고정 1:1 방식",
-    "all_high": "고확률만",
-    "all_low": "저확률만",
-    "biased": "편향 가정 (최근 100회 가중)",
+    "all_high": "고빈도만",
+    "all_low": "저빈도만",
+    "biased": f"최근 {DEFAULT_RECENT_WINDOW}회 빈도 기준",
     "unpopular": "비인기 조합",
 }
 
@@ -216,6 +217,7 @@ class PicksRequest(BaseModel):
     client_id: str
     numbers: list[list[int]]
     source: Literal["today", "cart"] = "today"
+    round: int | None = Field(default=None, gt=0, strict=True)
 
 
 def _open_round() -> tuple[int, str]:
@@ -240,6 +242,12 @@ def api_put_picks(req: PicksRequest) -> dict:
         raise HTTPException(status_code=400, detail="기기 식별자가 올바르지 않습니다")
     _validate_tickets(req.numbers, min_count=0)
     round_no, _ = _open_round()
+    # 이전 버전은 회차를 보내지 않는다. 지정된 회차가 다르면 빈 목록으로도 덮어쓰지 않는다.
+    if req.round is not None and req.round != round_no:
+        raise HTTPException(
+            status_code=409,
+            detail=f"현재 접수 회차는 {round_no}회입니다. 회차와 번호를 확인한 뒤 다시 저장해 주세요.",
+        )
     try:
         count = replace_picks(req.client_id, round_no, req.numbers, cart=req.source == "cart")
     except StoreError as exc:

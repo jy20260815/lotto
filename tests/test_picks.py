@@ -144,6 +144,42 @@ class PicksStoreTest(unittest.TestCase):
         self.assertEqual(none["numbers"], [])
         self.assertEqual(self.client.post("/api/picks/mine", json={"client_id": "x", "round": 1000}).status_code, 400)
 
+    @mock.patch("lotto.web.get_draw", return_value=OpenRoundTest.LATEST)
+    def test_put_round_boundary_protects_new_selection(self, _draw):
+        old = [[1, 2, 3, 4, 5, 6]]
+        new = [[7, 8, 9, 10, 11, 12], [13, 14, 15, 16, 17, 18]]
+        before = datetime(2026, 12, 12, 19, 59, 59, tzinfo=KST)
+        closed = datetime(2026, 12, 12, 20, 0, tzinfo=KST)
+        for source in ("today", "cart"):
+            body = {"client_id": "device-cutoff-" + source, "source": source}
+            with self.subTest(source=source), mock.patch("lotto.web.open_round") as clock:
+                clock.side_effect = lambda latest: open_round(latest, before)
+                early = self.client.put("/api/picks", json={**body, "round": 1254, "numbers": old})
+                self.assertEqual(early.json(), {"round": 1254, "count": 1})
+                clock.side_effect = lambda latest: open_round(latest, closed)
+                current = self.client.put("/api/picks", json={**body, "round": 1255, "numbers": new})
+                self.assertEqual(current.json(), {"round": 1255, "count": 2})
+                with mock.patch("lotto.web.replace_picks", return_value=1) as save:
+                    for rnd, numbers in [(1254, old), (1254, []), (1256, old)]:
+                        res = self.client.put("/api/picks", json={**body, "round": rnd, "numbers": numbers})
+                        self.assertEqual(res.status_code, 409)
+                        self.assertIn("1255회", res.json()["detail"])
+                    save.assert_not_called()
+        with mock.patch.object(picks, "get_draw", return_value=None):
+            self.assertEqual(round_summary(1254)["combos"], 2)
+            self.assertEqual(round_summary(1255)["combos"], 4)
+
+    @mock.patch("lotto.web._open_round", return_value=(1255, ""))
+    def test_put_optional_round_must_be_positive(self, _current):
+        body = {"client_id": "device-legacy", "numbers": [[1, 2, 3, 4, 5, 6]]}
+        for source in ("today", "cart"):
+            response = self.client.put("/api/picks", json={**body, "source": source})
+            self.assertEqual(response.json(), {"round": 1255, "count": 1})
+        for invalid in (0, -1, 1.5, True):
+            with self.subTest(invalid=invalid):
+                res = self.client.put("/api/picks", json={**body, "round": invalid})
+                self.assertEqual(res.status_code, 422)
+
     def test_put_rejects_bad_input(self):
         good = [1, 2, 3, 4, 5, 6]
         self.assertEqual(self.client.put("/api/picks", json={"client_id": "x", "numbers": [good]}).status_code, 400)
