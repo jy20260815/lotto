@@ -389,7 +389,6 @@ function syncCart() {
 }
 
 // 오늘의 번호가 바뀔 때마다 서버에 전체 목록을 보낸다. 순서대로 보내서 마지막 상태가 남게 한다.
-// shortcut: 판매 마감(토 20:00)을 넘겨 화면을 연 채 고치면 그 목록이 다음 회차로 들어간다. 드물어서 그대로 둔다.
 let pushChain = Promise.resolve();
 function pushTodayPicks() {
   pushChain = pushChain.then(() => api("/api/picks", {
@@ -404,16 +403,58 @@ function pushTodayPicks() {
   }).catch(() => { /* 집계 저장소가 없거나 꺼져 있어도 오늘의 번호는 이 기기에 그대로 남는다 */ }));
 }
 
-// 앱을 열 때 지금 열린 회차를 받아, 회차가 끝났으면 오늘의 번호를 비운다(즐겨찾기는 그대로).
+// 마감 시점에 탭이 잠들어 있었어도 이전 회차 추천을 계속 노출하지 않는다.
+let salesCloseMs = Infinity;
+let roundTimer;
+function refreshIfClosed() {
+  if (Date.now() >= salesCloseMs) refreshOpenRound();
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) refreshIfClosed();
+});
+window.addEventListener("pageshow", refreshIfClosed);
+
+async function refreshOpenRound() {
+  clearTimeout(roundTimer);
+  salesCloseMs = Infinity;
+  $("ai-picks").hidden = true;
+  let data;
+  try {
+    data = await api("/api/picks/round", { cache: "no-store" });
+  } catch {
+    // 통신 실패 시 저장된 번호는 그대로 두고 마감된 추천만 숨긴다.
+    roundTimer = setTimeout(refreshOpenRound, 60000);
+    return;
+  }
+  const { round, closes_at } = data;
+  salesCloseMs = Date.parse(closes_at);
+  const remaining = salesCloseMs - Date.now();
+  if (remaining > 0) renderAiPicks(data);
+  // 기기 날짜가 크게 어긋나도 setTimeout의 최대 지연 시간을 넘지 않게 한다.
+  const delay = remaining > 0 ? Math.min(remaining + 100, 7 * 86400000) : 60000;
+  roundTimer = setTimeout(refreshOpenRound, delay);
+
+  // 마감 후 깨어난 탭은 다른 탭의 새 선택이나 집계 동의를 덮어쓰지 않는다.
+  if (todayRound !== null && todayRound < round) {
+    const stored = loadTodayPicks();
+    todayPicks = stored.round === round ? stored.picks : [];
+    todayRound = round;
+    if (document.body.dataset.tab === "cart") renderCart();
+  }
+  return round;
+}
+
+// 기존 기기의 저장 및 집계 동기화는 앱을 연 시점에만 실행한다.
 async function syncPickRound() {
-  const { round } = await api("/api/picks/round");
-  if (todayRound !== null && todayRound < round) todayPicks = [];
+  const round = await refreshOpenRound();
+  if (!round) return;
   const carried = todayRound === null && todayPicks.length > 0; // 옛 형식 → 이번 회차 집계에 넣는다
   todayRound = round;
   persistTodayPicks();
   if (carried) pushTodayPicks();
   if (shareCart.checked || storageGet(SHARE_CART_KEY) === "removing") await syncCart();
-  return round;
+  if (document.body.dataset.tab === "cart") renderCart();
+  if (latestRound !== null) renderHeroUsers(latestRound, round);
 }
 
 function isFavorite(numbers) {
@@ -473,6 +514,7 @@ function updateCartBtn(btn) {
   const inCart = findCartIndex(btn.dataset.numbers.split(",").map(Number)) !== -1;
   btn.textContent = inCart ? "담김" : "담기";
   btn.classList.toggle("active", inCart);
+  btn.setAttribute("aria-pressed", String(inCart));
 }
 function toggleCombo(numbers) {
   const idx = findCartIndex(numbers);
@@ -771,24 +813,140 @@ async function renderTodayPicks() {
 }
 tabLoaders.cart = renderCart;
 
+/* ---------- 번호 생성: 담기·복사 ---------- */
+function comboActions(numbers) {
+  const actions = el("div", "card-actions");
+  const cartBtn = el("button", "small-btn cart-btn");
+  cartBtn.type = "button";
+  cartBtn.dataset.numbers = numbers.join(",");
+  cartBtn.addEventListener("click", () => toggleCombo(numbers));
+  updateCartBtn(cartBtn);
+  const copyBtn = el("button", "small-btn", "복사");
+  copyBtn.type = "button";
+  copyBtn.addEventListener("click", () => copyText(numbers.join(", "), copyBtn, "복사됨!", "복사"));
+  actions.append(cartBtn, copyBtn);
+  return actions;
+}
+
+/* ---------- 회차별 AI 추천과 결과 ---------- */
+function aiLine(pick) {
+  const row = el("div", "ai-line");
+  row.setAttribute("role", "group");
+  row.setAttribute("aria-label", pick.model + " 추천 번호");
+  const balls = el("div", "balls");
+  for (const n of pick.numbers) {
+    const hit = !pick.matched || pick.matched.includes(n);
+    balls.appendChild(ball(n, "small " + (hit ? ballColorClass(n) : "miss")));
+  }
+  row.append(el("strong", "ai-model", pick.model), balls);
+  if (pick.matched) {
+    const score = el("div", "ai-score", `${pick.matched.length}개 일치` + (pick.bonus_matched ? " + 보너스" : ""));
+    score.appendChild(el("span", "rank-badge" + (pick.rank ? " win" : ""), pick.rank_label));
+    row.appendChild(score);
+  } else {
+    row.appendChild(comboActions(pick.numbers));
+  }
+  return row;
+}
+
+function renderAiPicks({ round, closes_at, ai_picks: picks }) {
+  if (!picks?.length) return;
+  $("ai-title").textContent = `제${round}회 AI 추천 번호`;
+  const close = $("ai-close");
+  close.dateTime = closes_at;
+  close.textContent = new Date(closes_at).toLocaleString("ko-KR", {
+    timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "numeric", hour12: false,
+  }) + " 마감";
+  $("ai-lines").replaceChildren(...picks.map(aiLine));
+  $("ai-reasons").replaceChildren(...picks.map(pick => {
+    const reason = el("p", "hint");
+    reason.append(el("strong", null, pick.model + " "), pick.reason);
+    return reason;
+  }));
+  $("ai-picks").hidden = false;
+}
+
+// 마감과 화면 갱신 사이에 누른 옛 조합이 다음 회차로 들어가지 않게 한다.
+$("ai-lines").addEventListener("click", event => {
+  if (Date.now() >= salesCloseMs) {
+    event.stopPropagation();
+    refreshIfClosed();
+  }
+}, true);
+
+function renderAiResults({ round, ai_results: results = [] }) {
+  $("ai-results").hidden = !results.length;
+  $("ai-result-title").textContent = `제${round}회 AI 추천 결과`;
+  $("ai-checked").replaceChildren(...results.map(aiLine));
+}
+
+/* ---------- AI 역대 당첨 성적표 ---------- */
+function renderScoreboard({ rounds, models, history }) {
+  const box = $("ai-scoreboard");
+  box.replaceChildren(el("p", "hint", rounds
+    ? `두 모델이 모두 추천한 ${fmtInt(rounds)}개 회차를 비교했습니다. 회차당 한 조합씩입니다.`
+    : "집계 0회 · 첫 추천 회차의 추첨 결과가 반영되면 성적이 표시됩니다."));
+  const table = el("table", "ai-totals");
+  table.setAttribute("aria-label", "모델별 추천 번호 누적 성적");
+  const header = table.createTHead().insertRow();
+  for (const label of ["기록", ...models.map(m => m.model)]) {
+    const cell = el("th", null, label);
+    cell.scope = "col";
+    header.appendChild(cell);
+  }
+  const body = table.createTBody();
+  function metric(label, value) {
+    const row = body.insertRow();
+    const title = el("th", null, label);
+    title.scope = "row";
+    row.appendChild(title);
+    for (const model of models) row.appendChild(el("td", null, value(model)));
+  }
+  metric("당첨 횟수", m => `${fmtInt(m.wins)}회`);
+  metric("최고 등수", m => m.best_rank ? m.best_rank + "등" : "—");
+  metric("평균 일치", m => rounds ? (m.matches / rounds).toFixed(2) + "개" : "—");
+  box.appendChild(table);
+  if (!rounds) return;
+  for (let rank = 1; rank <= 5; rank++) metric(rank + "등", m => fmtInt(m.ranks[rank]) + "회");
+  box.appendChild(el("p", "hint", "평균 일치 개수에서 보너스 번호는 제외합니다. 당첨 횟수는 추천 조합을 대조한 결과로, 실제 구매와는 무관합니다."));
+  box.appendChild(el("h3", "chart-title", "회차별 성적"));
+  for (const draw of history) {
+    const entry = el("details", "ai-history");
+    const title = el("summary", null, `제${draw.round}회`);
+    const labels = draw.ai_results.map(r => r.model + " " + (r.rank ? r.rank_label : r.matched.length + "개 일치"));
+    title.appendChild(el("span", null, labels.join(" · ")));
+    entry.append(title, el("p", "hint", draw.draw_date + " 추첨"), ...draw.ai_results.map(aiLine));
+    box.appendChild(entry);
+  }
+}
+
+let scoreRequest = 0;
+async function loadScoreboard() {
+  if (!$("ai-record").open) return;
+  const request = ++scoreRequest;
+  const box = $("ai-scoreboard");
+  box.replaceChildren(el("p", "hint", "성적을 불러오는 중입니다."));
+  try {
+    const data = await api("/api/ai-scoreboard", { cache: "no-store" });
+    if (request === scoreRequest) renderScoreboard(data);
+  } catch {
+    if (request !== scoreRequest) return;
+    const retry = el("button", "link-btn", "다시 시도");
+    retry.type = "button";
+    retry.addEventListener("click", loadScoreboard);
+    box.replaceChildren(el("p", "hint", "성적표를 불러오지 못했습니다."), retry);
+  }
+}
+$("ai-record").addEventListener("toggle", loadScoreboard);
+tabLoaders.generate = loadScoreboard;
+
 /* ---------- 번호 생성: 조합 카드 ---------- */
 function buildComboCard(combo, titleText, cat, indexTag) {
   const card = el("div", "card result-card");
   card.style.setProperty("--cat", cat.color);
 
   const headerRow = el("div", "card-header-row");
-  headerRow.appendChild(el("div", "combo-title", titleText));
-  const actions = el("div", "card-actions");
-  const cartBtn = el("button", "small-btn cart-btn");
-  cartBtn.type = "button";
-  cartBtn.dataset.numbers = combo.numbers.join(",");
-  cartBtn.addEventListener("click", () => toggleCombo(combo.numbers));
-  updateCartBtn(cartBtn);
-  const copyBtn = el("button", "small-btn", "복사");
-  copyBtn.type = "button";
-  copyBtn.addEventListener("click", () => copyText(combo.numbers.join(", "), copyBtn, "복사됨!", "복사"));
-  actions.append(cartBtn, copyBtn);
-  headerRow.appendChild(actions);
+  headerRow.append(el("div", "combo-title", titleText), comboActions(combo.numbers));
   card.appendChild(headerRow);
 
   const tagRow = el("div", "tag-row");
@@ -1104,6 +1262,7 @@ async function loadPicksResult(round) {
 
 function renderDraw(draw) {
   shownDraw = draw;
+  renderAiResults(draw);
   loadPicksResult(draw.round);
   drawRoundInput.value = draw.round;
   $("draw-date").textContent = draw.draw_date;
@@ -1119,11 +1278,21 @@ function renderDraw(draw) {
   $("draw-next").disabled = latestRound !== null && draw.round >= latestRound;
 }
 
+let drawRequest = 0;
 async function loadDraw(round) {
+  const request = ++drawRequest;
   checkError.textContent = "";
   try {
-    renderDraw(await api(round ? `/api/draws/${round}` : "/api/draws/latest"));
+    const draw = await api(round ? `/api/draws/${round}` : "/api/draws/latest");
+    if (request !== drawRequest) return;
+    if (draw.round > latestRound) {
+      latestRound = draw.round;
+      renderHero(draw);
+      if (todayRound) renderHeroUsers(draw.round, todayRound);
+    }
+    renderDraw(draw);
   } catch (err) {
+    if (request !== drawRequest) return;
     checkError.textContent = err.message;
     if (shownDraw) drawRoundInput.value = shownDraw.round;
   }
@@ -1224,7 +1393,10 @@ $("today-check").addEventListener("click", async () => {
     checkError.textContent = err.message;
   }
 });
-tabLoaders.check = () => { if (!shownDraw) loadDraw(null); };
+tabLoaders.check = () => {
+  // 최신 회차를 보던 중 판매 마감이 지났다면 새 추첨 결과가 들어왔는지 확인한다.
+  if (!shownDraw || (shownDraw.round === latestRound && todayRound > latestRound + 1)) loadDraw(null);
+};
 
 /* ---------- 차트 공통 ---------- */
 function niceScale(max, tickCount = 4) {
@@ -1711,6 +1883,7 @@ function drawStatus(latest, nowMs = Date.now()) {
   return `${next}회 추첨까지 ${span}`;
 }
 
+let heroTimer;
 function renderHero(latest) {
   const [y, mo, da] = latest.draw_date.split("-").map(Number);
   const weekday = WEEKDAYS[new Date(Date.UTC(y, mo - 1, da)).getUTCDay()];
@@ -1723,7 +1896,8 @@ function renderHero(latest) {
   balls.appendChild(bonus);
   const tick = () => { $("hero-next").textContent = drawStatus(latest); };
   tick();
-  setInterval(tick, 60e3);
+  clearInterval(heroTimer);
+  heroTimer = setInterval(tick, 60e3);
 }
 
 async function renderHeroUsers(lastRound, openRound) {
@@ -1904,12 +2078,7 @@ loadMine();
     latestRound = latest.round;
     renderHero(latest);
     renderDraw(latest);
-    syncPickRound()
-      .then(openRound => {
-        if (document.body.dataset.tab === "cart") renderCart(); // 회차가 바뀌어 비웠으면 다시 그린다
-        return renderHeroUsers(latest.round, openRound);
-      })
-      .catch(() => { /* 회차를 못 받아도 오늘의 번호는 이 기기에 그대로 */ });
+    syncPickRound();
   } catch {
     $("data-status").textContent = "당첨 번호를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.";
     /* 데이터가 없어도 생성 화면은 에러 메시지로 안내된다 */

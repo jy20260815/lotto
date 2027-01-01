@@ -104,6 +104,26 @@
       <div id="info-list"></div>
     </details>
 
+    <section id="ai-picks" aria-labelledby="ai-title" hidden>
+      <div class="ai-heading">
+        <h2 class="section-title" id="ai-title"></h2>
+        <time class="muted" id="ai-close"></time>
+      </div>
+      <div class="card ai-sheet">
+        <div id="ai-lines"></div>
+        <details class="ai-reasons">
+          <summary>각 모델이 번호를 고른 이유</summary>
+          <div id="ai-reasons"></div>
+        </details>
+      </div>
+      <p class="hint">재미로 보는 추천입니다. 모든 조합의 당첨 확률은 같습니다.</p>
+    </section>
+
+    <details class="card ai-record" id="ai-record">
+      <summary>GPT vs Claude 역대 당첨 성적표</summary>
+      <div id="ai-scoreboard" aria-live="polite"></div>
+    </details>
+
     <h2 class="section-title">직접 설정</h2>
     <div class="card config-card">
       <div class="rule-row rule-head" aria-hidden="true">
@@ -175,6 +195,11 @@
       <div class="balls draw-balls" id="draw-balls"></div>
     </div>
     <div class="card picks-result" id="picks-result" hidden></div>
+    <section class="card picks-result ai-sheet" id="ai-results" aria-labelledby="ai-result-title" hidden>
+      <h2 class="chart-title" id="ai-result-title"></h2>
+      <div id="ai-checked"></div>
+      <p class="hint">추천 번호를 추첨 결과와 비교했습니다. 실제 구매 여부는 확인하지 않습니다.</p>
+    </section>
 
     <h2 class="section-title">번호 입력해서 확인</h2>
     <div class="card">

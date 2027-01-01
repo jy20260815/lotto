@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 
 from . import honors
 
+from .ai_picks import recommendations, scoreboard, with_ai_results
 from .analysis import summarize
 from .backtest import run_backtest
 from .check import check_tickets, get_draw, recent_draws, ticket_history
@@ -145,6 +146,12 @@ def api_weekly() -> dict:
     return {"picks": picks}
 
 
+@app.get("/api/ai-scoreboard")
+def api_ai_scoreboard() -> dict:
+    """Claude와 GPT의 역대 추천 성적과 회차별 대조 결과."""
+    return scoreboard()
+
+
 @app.get("/api/draws")
 def api_draws(limit: int = 10) -> dict:
     if not (1 <= limit <= 100):
@@ -157,7 +164,7 @@ def api_latest_draw() -> dict:
     draw = get_draw()
     if draw is None:
         raise HTTPException(status_code=503, detail="수집된 회차가 없습니다. 먼저 데이터 수집을 실행하세요.")
-    return draw
+    return with_ai_results(draw)
 
 
 @app.get("/api/draws/{round_no}")
@@ -165,7 +172,7 @@ def api_draw(round_no: int) -> dict:
     draw = get_draw(round_no)
     if draw is None:
         raise HTTPException(status_code=404, detail=f"{round_no}회 결과가 없습니다")
-    return draw
+    return with_ai_results(draw)
 
 
 class CheckRequest(BaseModel):
@@ -223,7 +230,7 @@ def _open_round() -> tuple[int, str]:
 def api_picks_round() -> dict:
     """지금 오늘의 번호로 고르면 들어가는 회차와 판매 마감 시각(토 20:00 KST). 회차가 바뀌면 화면이 오늘의 번호를 비운다."""
     round_no, closes_at = _open_round()
-    return {"round": round_no, "closes_at": closes_at}
+    return {"round": round_no, "closes_at": closes_at, "ai_picks": recommendations(round_no)}
 
 
 @app.put("/api/picks")
