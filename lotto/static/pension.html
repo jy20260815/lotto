@@ -48,13 +48,13 @@
     <div role="group" aria-labelledby="pt-fixed-label" id="pt-mask" class="pt-mask"></div>
     <p class="hint" id="pt-mask-help">원하는 칸에 숫자를 넣으세요. 빈칸은 자동으로 채워요.</p>
     <button type="submit" class="cta-btn" id="pt-create">무작위 1장 만들기</button>
-    <div class="pt-styles">
+    <div class="pt-styles" role="group" aria-label="나만의 조합 뽑기">
       <button type="button" data-style="GPT"><strong>GPT 스타일</strong><span>앞뒤 세 자리 합 맞추기</span></button>
-      <button type="button" data-style="Claude"><strong>홀짝 스타일</strong><span>홀수 3개 · 짝수 3개</span></button>
+      <button type="button" data-style="Claude"><strong>Claude 스타일</strong><span>홀짝 3개씩 · 0은 짝수</span></button>
     </div>
     <p class="form-error" id="pt-error" role="alert"></p>
   </form>
-  <p class="hint">개인 조합은 이 기기에서 규칙에 따라 무작위로 뽑아요. 모든 조합의 당첨 확률은 같습니다. 실제 판매 가능 여부는 동행복권에서 확인하세요.</p>
+  <p class="hint">스타일 버튼을 누르면 이 기기에서 규칙에 맞춰 내 번호를 뽑아요. 모든 조합의 당첨 확률은 같습니다. 실제 판매 가능 여부는 동행복권에서 확인하세요.</p>
   <section id="pt-created" class="pt-anchor" aria-labelledby="pt-created-title" hidden>
     <div class="pt-row">
       <h2 id="pt-created-title" tabindex="-1"></h2>
@@ -68,7 +68,7 @@
   </section>
   <section id="pt-ai" class="pt-anchor" tabindex="-1" aria-labelledby="pt-ai-title">
     <div class="pt-row"><h2 id="pt-ai-title">GPT vs Claude</h2><span class="muted" id="pt-ai-round"></span></div>
-    <p class="hint">회차마다 한 장씩 고정한 공식 번호입니다. 개인 뽑기는 성적에 포함되지 않아요.</p>
+    <p class="hint">각 AI가 직접 고른 한 장은 회차가 바뀔 때까지 그대로예요. 개인용 스타일과 다를 수 있고, 성적표에는 공식 번호만 집계합니다.</p>
     <div class="pt-list" id="pt-official"></div>
     <details class="card pt-record">
       <summary>공식 대결 역대 당첨 성적표</summary>
@@ -124,7 +124,7 @@
 <section class="panel" id="panel-backtest" role="tabpanel" hidden>
   <div class="pt-row"><h2>과거 회차로 검증</h2></div>
   <div class="card">
-    <p class="hint">각 회차마다 세 가지 방식으로 한 장씩 새로 뽑고 과거 결과에 대입합니다. 공식 AI 성적표에는 반영되지 않아요.</p>
+    <p class="hint">각 회차에 무작위, GPT 스타일, Claude 스타일로 한 장씩 새로 뽑아 과거 결과와 비교합니다. 공식 AI 성적표에는 반영되지 않아요.</p>
     <label class="pt-label">검증 범위
       <select id="pt-back-window"><option value="20">최근 20회</option><option value="50">최근 50회</option><option value="100">최근 100회</option><option value="0">전체 회차</option></select>
     </label>

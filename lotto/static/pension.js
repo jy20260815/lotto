@@ -6,7 +6,7 @@ const ticketId = t => t.group + ":" + t.number;
 const ticketText = t => t.group + "조 " + t.number;
 const MAX_PICKS = 50;
 const storagePrefix = "pension720.";
-const styles = { random: "무작위", GPT: "GPT 스타일", Claude: "홀짝 스타일" };
+const styles = { random: "무작위", GPT: "GPT 스타일", Claude: "Claude 스타일" };
 const ranks = ["1등", "2등", "보너스", "3등", "4등", "5등", "6등", "7등", "낙첨"];
 let data = { round: null, draws: [], picks: [], history: [] };
 let loading = false, timer, noticeTimer;

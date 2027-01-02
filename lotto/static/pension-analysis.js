@@ -2,7 +2,7 @@
 
 const PensionAnalysis = (() => {
   const styles = ["random", "GPT", "Claude"];
-  const labels = ["무작위", "GPT", "홀짝"];
+  const labels = ["무작위", "GPT", "Claude"];
   const ranks = ["1등", "2등", "보너스", "3등", "4등", "5등", "6등", "7등", "낙첨"];
   let draws = [];
   let signature;
@@ -52,7 +52,7 @@ const PensionAnalysis = (() => {
 
     const digits = el("div", "card");
     digits.append(el("h3", "chart-title", "각 자리의 숫자별 출현 횟수"),
-      el("p", "hint", "왼쪽 첫 칸부터 오른쪽 끝 칸까지, 각 줄에서 가장 높은 횟수를 굵게 표시합니다."),
+      el("p", "hint", "각 칸에서 0~9가 나올 확률은 각각 10%입니다. 각 줄에서 가장 자주 나온 숫자의 횟수를 굵게 표시합니다."),
       table("자리별 본번호 출현 횟수", ["칸", ...positions[0].keys()],
         positions.map((counts, i) => [i + 1, ...counts]), "pt-freq"));
 
