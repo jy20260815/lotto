@@ -3,8 +3,12 @@
 import hashlib
 import io
 import secrets
+import sqlite3
+import tempfile
 import unittest
 from collections import OrderedDict
+from contextlib import closing
+from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -91,6 +95,47 @@ class AdminPageTest(unittest.TestCase):
             self.snapshot.assert_not_called()
             clock.return_value += 60
             self.assert_private(self.client.post("/admin/reserve", headers=self.headers), 200)
+
+
+class RegisteredAdminTest(unittest.TestCase):
+    def setUp(self):
+        self.code = secrets.token_hex(16)
+        self.headers = {"Authorization": "Bearer " + self.code}
+        self.client = self.enterContext(TestClient(app, base_url="https://testserver"))
+        self.mock_data = self.enterContext(patch.object(admin.admin_reserve, "snapshot", return_value={"ok": True}))
+        self.enterContext(patch.object(admin, "_attempts", OrderedDict()))
+        self.enterContext(patch.object(admin, "os", environ={"DATABASE_URL": "test-only"}))
+        self.db = Path(self.enterContext(tempfile.TemporaryDirectory())) / "sample.db"
+        self.connect = self.enterContext(patch.object(admin.picks, "_connect", side_effect=lambda: (
+            sqlite3.connect(self.db), "?"
+        )))
+
+    def test_no_anonymous_database_access(self):
+        self.assertEqual(self.client.post("/admin/reserve").status_code, 401)
+        self.assertEqual(self.client.post("/admin/reserve", headers={"Authorization": "Bearer wrong"}).status_code, 401)
+        self.connect.assert_not_called()
+        self.mock_data.assert_not_called()
+
+    def test_empty_db_or_connection_error_does_not_unlock(self):
+        for error in (False, True):
+            if error:
+                self.connect.side_effect = RuntimeError("temporary DB failure")
+            res = self.client.post("/admin/reserve", headers=self.headers)
+            self.assertEqual(res.status_code, 503)
+            self.assertFalse(res.content)
+        self.mock_data.assert_not_called()
+
+    def test_only_registered_code_works_and_env_can_disable_it(self):
+        with closing(sqlite3.connect(self.db)) as db:
+            db.execute("CREATE TABLE reserve_admin (id INTEGER PRIMARY KEY, verifier TEXT NOT NULL)")
+            db.execute("INSERT INTO reserve_admin VALUES (1, ?)", (hashlib.sha256(self.code.encode()).hexdigest(),))
+            db.commit()
+        wrong = {"Authorization": "Bearer " + secrets.token_hex(16)}
+        self.assertEqual(self.client.post("/admin/reserve", headers=wrong).status_code, 401)
+        self.assertEqual(self.client.post("/admin/reserve", headers=self.headers).status_code, 200)
+        admin.os.environ["LOTTO_ADMIN_CODE_SHA256"] = ""
+        self.assertEqual(self.client.post("/admin/reserve", headers=self.headers).status_code, 503)
+        self.mock_data.assert_called_once_with()
 
 
 class LocalAdminTest(unittest.TestCase):
