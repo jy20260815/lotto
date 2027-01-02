@@ -1,7 +1,7 @@
 {
-  "name": "로또 번호 생성기",
-  "short_name": "로또",
-  "description": "역대 당첨 번호 기반 로또 번호 생성·당첨 확인",
+  "name": "AI 복권 연구소",
+  "short_name": "AI 복권 연구소",
+  "description": "로또 6/45와 연금복권720+ 번호 생성, 당첨 확인과 AI 대결",
   "lang": "ko",
   "id": "/",
   "start_url": "/",

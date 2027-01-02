@@ -1,0 +1,170 @@
+<section class="draw-hero" id="pt-hero" aria-label="연금복권 최신 당첨번호">
+  <div class="draw-ticket pt-ticket">
+    <div class="ticket-title">
+      <h2 class="hero-meta" id="pt-latest">연금복권720+</h2>
+      <time id="pt-date"></time>
+    </div>
+    <div id="pt-winning"></div>
+    <div class="ticket-bottom">
+      <p class="hero-next" id="pt-next"></p>
+      <button type="button" id="hero-check">당첨 확인 →</button>
+    </div>
+  </div>
+</section>
+<div class="card pt-notice" id="pt-notice" role="status" hidden>
+  <span id="pt-notice-text"></span>
+  <button type="button" id="pt-retry" class="link-btn">다시 확인</button>
+</div>
+
+<!-- PANELS -->
+<section class="panel" id="panel-generate" role="tabpanel">
+  <div class="round-status">
+    <div><strong id="pt-open">번호 선택 회차 확인 중</strong><p class="hint" id="pt-guide"></p></div>
+    <button class="small-btn" type="button" id="pt-mine">내 번호</button>
+  </div>
+  <div class="quick-heading">
+    <h2 class="section-title">번호 만들기</h2>
+    <button type="button" class="link-btn" id="pt-jump">AI 공식 대결 ↓</button>
+  </div>
+  <form class="card pt-builder" id="pt-builder">
+    <div class="pt-fields">
+      <label>조 선택
+        <select id="pt-group">
+          <option value="0">자동</option>
+          <option value="1">1조</option><option value="2">2조</option><option value="3">3조</option>
+          <option value="4">4조</option><option value="5">5조</option><option value="all">모든 조 (1~5조)</option>
+        </select>
+      </label>
+      <label>생성 개수
+        <select id="pt-count">
+          <option>1</option><option>3</option><option>5</option><option>10</option>
+        </select>
+      </label>
+    </div>
+    <div class="pt-row">
+      <span id="pt-fixed-label">고정할 자리 <span class="muted">(선택)</span></span>
+      <button type="button" class="link-btn" id="pt-reset">모두 비우기</button>
+    </div>
+    <div role="group" aria-labelledby="pt-fixed-label" id="pt-mask" class="pt-mask"></div>
+    <p class="hint" id="pt-mask-help">원하는 칸에 숫자를 넣으세요. 빈칸은 자동으로 채워요.</p>
+    <button type="submit" class="cta-btn" id="pt-create">무작위 1장 만들기</button>
+    <div class="pt-styles">
+      <button type="button" data-style="GPT"><strong>GPT 스타일</strong><span>앞뒤 세 자리 합 맞추기</span></button>
+      <button type="button" data-style="Claude"><strong>홀짝 스타일</strong><span>홀수 3개 · 짝수 3개</span></button>
+    </div>
+    <p class="form-error" id="pt-error" role="alert"></p>
+  </form>
+  <p class="hint">개인 조합은 이 기기에서 규칙에 따라 무작위로 뽑아요. 모든 조합의 당첨 확률은 같습니다. 실제 판매 가능 여부는 동행복권에서 확인하세요.</p>
+  <section id="pt-created" class="pt-anchor" aria-labelledby="pt-created-title" hidden>
+    <div class="pt-row">
+      <h2 id="pt-created-title" tabindex="-1"></h2>
+      <button type="button" class="link-btn" id="pt-again">같은 조건으로 다시 뽑기</button>
+    </div>
+    <div class="pt-actions">
+      <button type="button" class="small-btn" id="pt-add-all">전체 담기</button>
+      <button type="button" class="small-btn" id="pt-copy-all">전체 복사</button>
+    </div>
+    <div id="pt-output" class="pt-list"></div>
+  </section>
+  <section id="pt-ai" class="pt-anchor" tabindex="-1" aria-labelledby="pt-ai-title">
+    <div class="pt-row"><h2 id="pt-ai-title">GPT vs Claude</h2><span class="muted" id="pt-ai-round"></span></div>
+    <p class="hint">회차마다 한 장씩 고정한 공식 번호입니다. 개인 뽑기는 성적에 포함되지 않아요.</p>
+    <div class="pt-list" id="pt-official"></div>
+    <details class="card pt-record">
+      <summary>공식 대결 역대 당첨 성적표</summary>
+      <div id="pt-scores"></div>
+    </details>
+  </section>
+</section>
+
+<section class="panel" id="panel-check" role="tabpanel" hidden>
+  <div class="pt-row">
+    <h2>회차별 당첨 확인</h2>
+    <button type="button" class="link-btn" id="pt-refresh">최신 결과 확인</button>
+  </div>
+  <div class="pt-draw-nav">
+    <button type="button" class="ghost-btn" id="pt-prev" aria-label="이전 회차">‹</button>
+    <select id="pt-round" aria-label="확인할 추첨 회차"></select>
+    <button type="button" class="ghost-btn" id="pt-next-round" aria-label="다음 회차">›</button>
+  </div>
+  <div class="card" id="pt-drawn"></div>
+  <p class="hint" id="pt-pending"></p>
+  <div id="pt-waiting"></div>
+  <h2 class="section-title">직접 입력</h2>
+  <form class="card" id="pt-manual">
+    <div class="pt-manual-fields">
+      <select id="pt-manual-group" aria-label="확인할 조">
+        <option value="1">1조</option><option value="2">2조</option><option value="3">3조</option>
+        <option value="4">4조</option><option value="5">5조</option><option value="all">모든 조</option>
+      </select>
+      <input type="text" inputmode="numeric" id="pt-manual-number" aria-label="확인할 여섯 자리 번호" aria-describedby="pt-manual-error" placeholder="예) 012345" autocomplete="off">
+      <button type="submit" class="small-btn">확인</button>
+    </div>
+    <p class="form-error" id="pt-manual-error" role="alert"></p>
+    <div id="pt-manual-results" aria-live="polite"></div>
+  </form>
+  <h2 class="section-title" id="pt-compare-title">내 번호와 공식 대결</h2>
+  <div class="pt-list" id="pt-compare"></div>
+  <details class="card pt-record" id="pt-virtual">
+    <summary>장바구니 가상 대조</summary><div id="pt-virtual-results"></div>
+  </details>
+  <p class="hint">오른쪽 끝에서 연속으로 일치한 자리만 표시합니다. 보너스는 조와 관계없이 여섯 자리가 모두 같아야 합니다. 구매한 복권은 <a href="https://www.dhlottery.co.kr/pt720/result" target="_blank" rel="noopener noreferrer">동행복권 추첨 결과</a>와 대조하세요.</p>
+</section>
+
+<section class="panel" id="panel-stats" role="tabpanel" hidden>
+  <div class="pt-row">
+    <h2>자리별 출현 통계</h2>
+    <select id="pt-window" aria-label="통계 범위">
+      <option value="0">전체 회차</option><option value="100">최근 100회</option><option value="50">최근 50회</option><option value="20">최근 20회</option>
+    </select>
+  </div>
+  <div class="pt-list" id="pt-stats"></div>
+</section>
+
+<section class="panel" id="panel-backtest" role="tabpanel" hidden>
+  <div class="pt-row"><h2>과거 회차로 검증</h2></div>
+  <div class="card">
+    <p class="hint">각 회차마다 세 가지 방식으로 한 장씩 새로 뽑고 과거 결과에 대입합니다. 공식 AI 성적표에는 반영되지 않아요.</p>
+    <label class="pt-label">검증 범위
+      <select id="pt-back-window"><option value="20">최근 20회</option><option value="50">최근 50회</option><option value="100">최근 100회</option><option value="0">전체 회차</option></select>
+    </label>
+    <button type="button" class="cta-btn" id="pt-back-run">세 방식 비교하기</button>
+  </div>
+  <div id="pt-back-results" class="pt-list" aria-live="polite"></div>
+</section>
+
+<section class="panel" id="panel-simulate" role="tabpanel" hidden>
+  <div class="pt-row"><h2>가상 구매 시뮬레이션</h2></div>
+  <div class="card">
+    <label class="pt-label">추첨 회차<select id="pt-sim-round"></select></label>
+    <label class="pt-label">가상으로 뽑을 수량
+      <select id="pt-sim-count"><option value="5">5장</option><option value="10">10장</option><option value="100">100장</option><option value="1000">1,000장</option><option value="10000">10,000장</option></select>
+    </label>
+    <button type="button" class="cta-btn" id="pt-sim-run">가상으로 뽑기</button>
+    <p class="hint">실제 구매 없이 서로 다른 번호를 무작위로 뽑아 선택한 추첨 결과와 비교합니다.</p>
+  </div>
+  <div class="pt-list" id="pt-sim-results" aria-live="polite"></div>
+</section>
+
+<section class="panel" id="panel-cart" role="tabpanel" hidden>
+  <div class="pt-row"><h2 id="pt-my-title">오늘의 번호</h2><button type="button" class="link-btn" id="pt-return">번호 만들기</button></div>
+  <p class="hint">이 브라우저에만 저장됩니다. 목요일 17시부터 다음 회차를 선택하며, 이전 회차는 당첨 확인에서 볼 수 있어요.</p>
+  <div id="pt-my-list" class="pt-list"></div>
+  <div class="pt-actions" id="pt-my-actions">
+    <button type="button" class="small-btn" id="pt-my-copy">전체 복사</button>
+    <button type="button" class="small-btn" id="pt-my-print">인쇄 · PDF 저장</button>
+  </div>
+  <div class="pt-row"><h2 id="pt-cart-title">담은 조합</h2><button type="button" id="pt-save-all" class="link-btn">모두 오늘의 번호로</button></div>
+  <p class="hint">장바구니에서 빼도 오늘의 번호는 유지됩니다.</p>
+  <div id="pt-cart-list" class="pt-list"></div>
+  <div class="pt-row"><h2>즐겨찾는 번호</h2></div>
+  <div id="pt-fav-list" class="pt-list"></div>
+</section>
+<!-- EXTRA -->
+<div class="cart-feedback" id="cart-feedback" hidden>
+  <span id="pt-toast" role="status"></span>
+  <button type="button" id="pt-choose"></button>
+  <button type="button" id="pt-basket">장바구니 열기</button>
+  <button type="button" id="pt-close" aria-label="알림 닫기">닫기</button>
+</div>
+<div id="pt-paper" class="print-sheet"></div>

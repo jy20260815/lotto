@@ -1,4 +1,4 @@
-# 기획서: 로또 번호 생성기 무료 배포 (Render + GitHub Actions)
+# AI 복권 연구소 무료 배포 계획 (Render + GitHub Actions)
 
 ## 1. 배경 및 목적
 

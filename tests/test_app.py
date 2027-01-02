@@ -96,15 +96,47 @@ class ApiTest(unittest.TestCase):
 
     def test_index_and_static(self):
         page = self.client.get("/").text
-        self.assertIn("로또 번호 생성기", page)
+        self.assertIn("AI 복권 연구소", page)
         ids = re.findall(r'\sid="([^"]+)"', page)
         self.assertEqual(len(ids), len(set(ids)), "화면에 같은 id가 중복됩니다")
         self.assertLess(page.index("/static/personal.js?v="), page.index("/static/app.js?v="))
         self.assertEqual(self.client.get("/static/personal.js").status_code, 200)
         self.assertEqual(self.client.get("/static/app.js").status_code, 200)
 
+    def test_lottery_pages_are_isolated(self):
+        for path, product, scripts in (
+            ("/", "lotto", ["common", "personal", "app"]),
+            ("/pension", "pension", ["common", "pension-rules", "pension-analysis", "pension"]),
+        ):
+            with self.subTest(path=path):
+                page = self.client.get(path)
+                self.assertEqual(page.status_code, 200)
+                self.assertEqual(page.headers["Cache-Control"], "no-cache")
+                html = page.text
+                self.assertIn("<title>AI 복권 연구소</title>", html)
+                self.assertIn(f'data-product="{product}"', html)
+                self.assertIn(f'href="{path}" aria-current="page"', html)
+                self.assertNotIn("@@", html)
+                self.assertNotIn("?v=dev", html)
+                ids = re.findall(r'\sid="([^"]+)"', html)
+                self.assertEqual(len(ids), len(set(ids)))
+                self.assertEqual(re.findall(r'src="/static/([\w-]+)\.js\?v=[a-f0-9]+"', html), scripts)
+                self.assertEqual("/static/pension.css" in html, product == "pension")
+                for asset in re.findall(r'(?:src|href)="(/static/[^"]+\?v=[a-f0-9]+)"', html):
+                    self.assertEqual(self.client.get(asset).status_code, 200, asset)
+
+    def test_pension_response_preserves_leading_zeros(self):
+        response = self.client.get("/api/pension")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        result = response.json()
+        self.assertEqual(set(result), {"round", "closes_at", "draws", "picks", "history", "unscored"})
+        draw = next(d for d in result["draws"] if d["round"] == 333)
+        self.assertEqual((draw["group"], draw["number"], draw["bonus"]), (4, "008973", "050305"))
+
     def test_pwa_files(self):
         manifest = self.client.get("/static/manifest.webmanifest").json()
+        self.assertEqual(manifest["name"], "AI 복권 연구소")
         self.assertEqual((manifest["start_url"], manifest["display"]), ("/", "standalone"))
         for icon in manifest["icons"]:
             self.assertEqual(self.client.get(icon["src"]).status_code, 200, icon["src"])

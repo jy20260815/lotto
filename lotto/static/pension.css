@@ -1,0 +1,136 @@
+/* 연금복권은 조와 여섯 자리의 순서를 같은 격자로 보여 준다. */
+:root, :root[data-theme="dark"] {
+  --accent: #67dfc8;
+  --accent-ink: #072824;
+  --tint: #153630;
+}
+:root[data-theme="light"] {
+  --accent: #00695f;
+  --accent-ink: white;
+  --tint: #e2f6f1;
+}
+body { font-variant-numeric: tabular-nums; word-break: keep-all; }
+.hint, .form-error { text-wrap: pretty; overflow-wrap: anywhere; }
+.hint a { color: var(--accent); }
+.product-switch [aria-current="page"] { background: var(--tint); }
+.pt-ticket {
+  isolation: isolate; position: relative;
+  background: radial-gradient(ellipse at 96% 16%, #116960 0%, transparent 64%), #092b39;
+}
+.pt-ticket::before {
+  content: ""; position: absolute; z-index: -1; width: 21rem; height: 23rem;
+  transform: rotate(36deg) skewY(-12deg); right: -8rem; top: -8rem;
+  background: repeating-radial-gradient(ellipse, transparent 0 6px, #6ccabe30 7px, transparent 8px);
+}
+.pt-ticket time { color: #c9efe8; font-size: .85rem; }
+.pt-ticket .ticket-bottom { border-top-color: #bde6df66; }
+.pt-ticket .hero-next { color: #ccede9; font-size: .84rem; }
+.pt-winning { display: grid; gap: .65rem; }
+.pt-ticket .pt-winning { margin: 1.1rem 0 .95rem; }
+.pt-number {
+  display: grid; grid-template-columns: 1.65fr repeat(6,minmax(0,1fr));
+  gap: clamp(.24rem, 1.4vw, .56rem); align-items: center;
+}
+.pt-number > * {
+  border-radius: .44rem; display: grid; place-items: center;
+  background: var(--card-strong); min-height: 2.2rem; font-weight: 750;
+}
+.pt-number .pt-group { background: var(--tint); color: var(--accent); font-size: 1rem; }
+.pt-digit { font-size: 1.15rem; }
+.pt-number .fixed { box-shadow: inset 0 0 0 2px var(--accent); }
+.pt-number .miss { color: var(--muted); font-weight: 500; }
+.pt-number .hit { background: var(--accent); color: var(--accent-ink); }
+.pt-winning .pt-number:first-child > * { height: clamp(2.4rem, 11vw, 3.45rem); }
+.pt-winning .pt-number:first-child .pt-digit { font-size: clamp(1.2rem, 5.3vw, 1.65rem); }
+.pt-ticket .pt-digit { background: #f7fcfb; color: #083037; box-shadow: 0 3px 0 #9ebfbb; }
+.pt-ticket .pt-group { background: #81ead3; color: #062d28; box-shadow: 0 3px 0 #389f92; }
+.pt-winning .pt-number:last-child > * {
+  background: transparent; min-height: 1.7rem; box-shadow: none; color: var(--desc); font-size: .98rem;
+}
+.pt-winning .pt-number .bonus { font-size: .82rem; }
+.pt-ticket .pt-number:last-child > * { color: white; }
+.pt-ticket .pt-number:last-child .bonus { color: #91f3db; }
+.pt-row, .pt-actions, .pt-notice {
+  display: flex; gap: .55rem; align-items: center; justify-content: space-between; flex-wrap: wrap;
+}
+.pt-row { margin: 1.25rem 0 .65rem; }
+.pt-row h2 { margin: 0; font-size: 1.02rem; }
+.pt-row .muted, .pt-notice { font-size: .83rem; }
+.pt-notice { margin-top: 1rem; }
+.pt-row select { width: auto; }
+.pt-fields, .pt-styles { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.pt-fields label, .pt-label { min-width: 0; font-size: .85rem; font-weight: 650; }
+.pt-fields select, .pt-label select { display: block; margin-top: .45rem; font-weight: 500; min-height: 2.75rem; }
+.pt-label { display: block; }
+.pt-label + .pt-label, .hint + .pt-label { margin-top: 1rem; }
+.pt-builder .pt-row { margin: .65rem 0 .12rem; }
+#pt-fixed-label { font-size: .85rem; font-weight: 650; }
+.pt-mask { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: .4rem; }
+.pt-mask input {
+  min-width: 0; height: 2.8rem; padding: 0; text-align: center; font-size: 1.2rem;
+  font-weight: 750; border: 1px dashed var(--axis); background: var(--card);
+}
+.pt-mask input:not(:placeholder-shown) { color: var(--accent); background: var(--tint); border: 1px solid var(--accent); }
+.pt-mask input[aria-invalid] { outline: 2px solid currentColor; }
+.pt-styles { margin-top: .6rem; }
+.pt-styles button {
+  border-radius: 10px; border: 1px solid var(--border); background: var(--card);
+  padding: .75rem .15rem; color: var(--text); font-size: .92rem;
+}
+.pt-styles button:hover { background: var(--tint); border-color: var(--accent); }
+.pt-styles span { display: block; font-size: .77rem; color: var(--desc); margin-top: .23rem; }
+.pt-builder .cta-btn { margin-top: .85rem; }
+.pt-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .68rem; margin-top: .7rem; }
+.pt-entry { padding: .9rem 1rem 1rem; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+.pt-entry .pt-row { margin: 0 0 .75rem; }
+.pt-entry .pt-row > strong { font-size: .92rem; }
+.pt-entry .hint { margin-top: .7rem; }
+.pt-entry .link-btn { margin-top: .5rem; }
+.pt-actions { gap: .4rem; justify-content: flex-start; }
+.pt-entry .pt-actions { margin-left: auto; }
+.small-btn, .link-btn { min-height: 2.45rem; font-size: .82rem; }
+.pt-grade { font-size: .88rem; color: var(--muted); }
+.pt-grade.won { color: var(--accent); font-weight: 800; }
+.pt-empty { color: var(--desc); background: var(--card-strong); font-size: .88rem; padding: 1rem; border-radius: 10px; margin: 0; }
+.pt-record { margin-top: .8rem; }
+.pt-record summary { color: var(--accent); font-size: .9rem; font-weight: 650; cursor: pointer; }
+.pt-record .pt-entry, .pt-manual-fields + .form-error + div .pt-entry {
+  border: 0; padding: .8rem 0 .25rem; margin-top: .6rem; border-radius: 0; border-top: 1px dashed var(--axis);
+}
+.pt-draw-nav { display: grid; grid-template-columns: 2.8rem 1fr 2.8rem; gap: .55rem; margin-bottom: .6rem; }
+.pt-draw-nav .ghost-btn { font-size: 1.25rem; }
+#pt-round { text-align: center; font-weight: 650; }
+.pt-manual-fields { display: grid; grid-template-columns: 6rem minmax(0,1fr) auto; gap: .6rem; }
+#pt-manual-number { letter-spacing: .08em; font-size: 1rem; }
+#pt-manual-number::placeholder { font-size: .82rem; letter-spacing: normal; }
+.pt-anchor { scroll-margin-top: 5rem; }
+#pt-my-actions, .pt-record .pt-actions, .table-wrap { margin-top: .75rem; }
+#pt-choose { background: var(--accent); color: var(--accent-ink); border-radius: .5rem; padding-inline: .7rem; }
+.pt-freq { table-layout: fixed; font-variant-numeric: tabular-nums; }
+.pt-freq :is(th,td) { padding: .55rem .05rem; text-align: center; font-size: .8rem; }
+.pt-freq .strong { color: var(--accent); background: var(--tint); font-weight: 800; }
+.sim-table :is(th,td):not(:first-child) { text-align: right; }
+.pt-list .tiles { margin: 0; }
+#pt-back-results details, #pt-sim-results details { margin: 0; }
+#pt-back-results .sim-table td, #pt-sim-results .sim-table td { white-space: nowrap; }
+@media (max-width:720px) {
+  .pt-anchor { scroll-margin-top: .85rem; }
+}
+@media (max-width:410px) {
+  .pt-fields select { padding-inline: .38rem; }
+  .pt-entry { padding: .8rem; }
+  .pt-manual-fields { grid-template-columns: 5.2rem minmax(0,1fr) auto; gap: .35rem; }
+  .pt-manual-fields :is(input,select) { padding-inline: .4rem; }
+  .pt-freq :is(th,td) { font-size: .75rem; }
+  .sim-table :is(th,td) { font-size: .76rem; padding-inline: .16rem; }
+  .pt-actions .small-btn { padding-inline: .55rem; }
+  .pt-winning .pt-number .bonus { font-size: .75rem; }
+  .pt-entry .pt-number > * { min-height: 2rem; }
+}
+@media (max-width:350px) {
+  .pt-ticket .hero-next { font-size: .75rem; }
+  .pt-styles span { font-size: .71rem; }
+  .pt-row .link-btn, .small-btn { font-size: .78rem; }
+  .pt-number .pt-group { font-size: .88rem; }
+  .pt-number .pt-digit { font-size: 1rem; }
+}

@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from fastapi.responses import JSONResponse
 
-from . import honors
+from . import honors, pension
 
 from .ai_picks import recommendations, scoreboard, with_ai_results
 from .analysis import summarize
@@ -31,7 +31,7 @@ from .generate import (
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
-app = FastAPI(title="로또 번호 생성기")
+app = FastAPI(title="AI 복권 연구소")
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
@@ -41,7 +41,7 @@ async def revalidate_ui_files(request, call_next):
     이게 없으면 업데이트 후에도 브라우저가 옛 app.js를 계속 쓸 수 있다."""
     response = await call_next(request)
     path = request.url.path
-    if path in ("/", "/sw.js") or path.startswith("/static/"):
+    if path in ("/", "/pension", "/sw.js") or path.startswith("/static/"):
         response.headers["Cache-Control"] = "no-cache"
     return response
 
@@ -95,14 +95,43 @@ def _load_snapshot_or_503():
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
+def _page(product: str) -> HTMLResponse:
+    """공통 머리글과 메뉴를 공유하고 각 복권에 필요한 화면과 스크립트만 보낸다."""
+    is_pension = product == "pension"
+    scripts = ("pension-rules.js", "pension-analysis.js", "pension.js") if is_pension else ("personal.js", "app.js")
+    styles = ("pension.css",) if is_pension else ()
+    digest = hashlib.sha256()
+    for name in ("app.css", "common.js", *scripts, *styles):
+        digest.update((STATIC_DIR / name).read_bytes())
+    html = (STATIC_DIR / "shell.html").read_text(encoding="utf-8")
+    body = (STATIC_DIR / ("pension.html" if is_pension else "index.html")).read_text(encoding="utf-8")
+    hero, rest = body.split("<!-- PANELS -->")
+    panels, _, extra = rest.partition("<!-- EXTRA -->")
+    for slot, value in {
+        "PRODUCT": product,
+        "LOTTO": "" if is_pension else 'aria-current="page"',
+        "PENSION": 'aria-current="page"' if is_pension else "",
+        "HERO": hero, "PANELS": panels, "EXTRA": extra,
+        "STYLES": "\n".join(f'<link rel="stylesheet" href="/static/{s}?v=dev">' for s in styles),
+        "SCRIPTS": "\n".join(f'<script src="/static/{s}?v=dev"></script>' for s in scripts),
+    }.items():
+        html = html.replace(f"@@{slot}@@", value)
+    return HTMLResponse(html.replace("?v=dev", "?v=" + digest.hexdigest()[:10]))
+
+
 @app.get("/", include_in_schema=False)
 def index() -> HTMLResponse:
-    """화면 파일 주소에 내용 해시를 붙여 변경된 코드를 새로 받게 한다."""
-    digest = hashlib.sha256()
-    for name in ("app.js", "personal.js", "app.css"):
-        digest.update((STATIC_DIR / name).read_bytes())
-    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
-    return HTMLResponse(html.replace("?v=dev", "?v=" + digest.hexdigest()[:10]))
+    return _page("lotto")
+
+
+@app.get("/pension", include_in_schema=False)
+def pension_page() -> HTMLResponse:
+    return _page("pension")
+
+
+@app.get("/api/pension")
+def pension_data() -> JSONResponse:
+    return JSONResponse(pension.snapshot(), headers={"Cache-Control": "no-store"})
 
 
 # 서비스 워커는 사이트 전체("/")를 맡아야 앱 설치가 되므로 /static이 아니라 루트 경로로 내보낸다.
