@@ -111,6 +111,7 @@ class RegisteredAdminTest(unittest.TestCase):
         )))
 
     def test_no_anonymous_database_access(self):
+        self.assertEqual(self.client.post("/admin/initialize").status_code, 404)
         self.assertEqual(self.client.post("/admin/reserve").status_code, 401)
         self.assertEqual(self.client.post("/admin/reserve", headers={"Authorization": "Bearer wrong"}).status_code, 401)
         self.connect.assert_not_called()

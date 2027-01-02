@@ -64,34 +64,6 @@ def _verifier(request: Request) -> str:
         return ""
 
 
-@router.post("/initialize")
-def initialize(request: Request) -> Response:
-    # 1회 배포에만 사용하는 등록 영수증. 로그인 코드와 검증값은 포함하지 않는다.
-    receipt = "b09220127245958f171e761f030fcce694c60e795f75f5a1144fd87f99735f7e"
-    values = request.headers.getlist("authorization")
-    proof = re.fullmatch(r"Bearer ([0-9a-f]{128})", values[0]) if len(values) == 1 else None
-    if (time.time() >= 1798885821 or not proof or request.url.query
-            or not hmac.compare_digest(hashlib.sha256(
-                b"lotto-owner-init-v1:" + proof[1].encode("ascii")
-            ).hexdigest(), receipt)):
-        return Response(status_code=404, headers=_HEADERS)
-    if "LOTTO_ADMIN_CODE_SHA256" in os.environ or hasattr(request.app.state, "local_verifier"):
-        return Response(status_code=409, headers=_HEADERS)
-    if not os.environ.get("DATABASE_URL"):
-        return Response(status_code=503, headers=_HEADERS)
-    try:
-        db, ph = picks._connect()
-        with closing(db):
-            db.execute("CREATE TABLE IF NOT EXISTS reserve_admin (id INTEGER PRIMARY KEY CHECK (id=1), "
-                       "verifier TEXT NOT NULL CHECK (length(verifier)=64))")
-            inserted = db.execute(f"INSERT INTO reserve_admin (id,verifier) VALUES (1,{ph}) "
-                                  "ON CONFLICT (id) DO NOTHING", (proof[1][64:],)).rowcount
-            db.commit()
-    except Exception:
-        return Response(status_code=500, headers=_HEADERS)
-    return Response(status_code=204 if inserted == 1 else 409, headers=_HEADERS)
-
-
 @router.get("")
 def page() -> HTMLResponse:
     return HTMLResponse((_ROOT / "admin.html").read_text(encoding="utf-8"), headers=_HEADERS)
