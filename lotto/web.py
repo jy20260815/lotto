@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from fastapi.responses import JSONResponse
 
-from . import honors, pension
+from . import admin, honors, pension
 
 from .ai_picks import recommendations, scoreboard, with_ai_results
 from .analysis import summarize
@@ -32,6 +32,7 @@ from .generate import (
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 app = FastAPI(title="AI 복권 연구소")
+app.include_router(admin.router)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 

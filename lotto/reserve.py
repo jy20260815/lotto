@@ -16,8 +16,8 @@ WEEK = timedelta(weeks=1)
 LOTTO_ANCHOR = datetime.combine(weekly_picks.FIRST_OPEN_DATE, time(20), KST)
 
 
-def _calendar(product):
-    now = datetime.now(KST)
+def _calendar(product, now=None):
+    now = now or datetime.now(KST)
     if product == "pension":
         return pension.open_round(now)
     weeks = (now - LOTTO_ANCHOR) // WEEK
