@@ -98,7 +98,10 @@ def _load_snapshot_or_503():
 def _page(product: str) -> HTMLResponse:
     """공통 머리글과 메뉴를 공유하고 각 복권에 필요한 화면과 스크립트만 보낸다."""
     is_pension = product == "pension"
-    scripts = ("pension-rules.js", "pension-analysis.js", "pension.js") if is_pension else ("personal.js", "app.js")
+    scripts = (
+        ("pension-rules.js", "pension-forecast.js", "pension-analysis.js", "pension.js")
+        if is_pension else ("personal.js", "app.js")
+    )
     styles = ("pension.css",) if is_pension else ()
     digest = hashlib.sha256()
     for name in ("app.css", "common.js", *scripts, *styles):

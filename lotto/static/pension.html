@@ -22,10 +22,30 @@
     <div><strong id="pt-open">번호 선택 회차 확인 중</strong><p class="hint" id="pt-guide"></p></div>
     <button class="small-btn" type="button" id="pt-mine">내 번호</button>
   </div>
-  <div class="quick-heading">
-    <h2 class="section-title">번호 만들기</h2>
-    <button type="button" class="link-btn" id="pt-jump">AI 공식 대결 ↓</button>
+  <div class="pt-row pt-shortcuts">
+    <h2 id="pt-forecast-title" class="pt-anchor" tabindex="-1">이번 주 번호 예측</h2>
+    <div class="pt-actions">
+      <button type="button" class="link-btn" id="pt-custom">직접 만들기 ↓</button>
+      <button type="button" class="link-btn" id="pt-jump">AI 대결 ↓</button>
+    </div>
   </div>
+  <section class="card pt-forecast" id="pt-forecast" aria-labelledby="pt-forecast-title">
+    <div class="pt-row">
+      <span class="muted" id="pt-source"></span>
+      <select id="pt-forecast-span" aria-label="예측에 사용할 회차 수">
+        <option value="20">최근 20회</option><option value="50">최근 50회</option><option value="100">최근 100회</option>
+      </select>
+    </div>
+    <div id="pt-methods" role="group" aria-label="통계 예측 방식"></div>
+    <div id="pt-prediction" aria-live="polite" aria-atomic="true"></div>
+    <div class="pt-row pt-forecast-links">
+      <button type="button" class="link-btn" id="pt-compare-methods" aria-expanded="false" aria-controls="pt-alternatives">7가지 번호 비교</button>
+      <button type="button" class="link-btn" id="pt-open-report">과거 성적 보기 →</button>
+    </div>
+    <div id="pt-alternatives" hidden></div>
+  </section>
+  <p class="hint">같은 회차에서 기간과 방식이 같으면 같은 번호가 나와요. 과거 통계로 계산한 예측은 당첨 확률을 높이지 않습니다.</p>
+  <h2 class="section-title pt-anchor" tabindex="-1" id="pt-custom-title">직접 번호 만들기</h2>
   <form class="card pt-builder" id="pt-builder">
     <div class="pt-fields">
       <label>조 선택
@@ -122,7 +142,19 @@
 </section>
 
 <section class="panel" id="panel-backtest" role="tabpanel" hidden>
-  <div class="pt-row"><h2>과거 회차로 검증</h2></div>
+  <div class="pt-row">
+    <h2 id="pt-report-title" class="pt-anchor" tabindex="-1">예측 방식별 성적</h2>
+    <select id="pt-report-span" aria-label="각 과거 회차를 예측할 때 사용한 회차 수">
+      <option value="20">직전 20회</option><option value="50">직전 50회</option><option value="100">직전 100회</option>
+    </select>
+  </div>
+  <section class="card pt-report" aria-labelledby="pt-report-title">
+    <div id="pt-report" aria-live="polite"></div>
+    <div id="pt-breakdown"></div>
+    <button type="button" id="pt-return-forecast" class="link-btn">← 이번 주 예측 보기</button>
+  </section>
+  <p class="hint">당시 추첨 전에 알 수 있었던 본번호만 사용해 회차마다 한 장씩 대조했어요. 실제 구매나 AI 공식 대결 성적과는 별개입니다.</p>
+  <div class="pt-row"><h2>개인용 뽑기 시뮬레이션</h2></div>
   <div class="card">
     <p class="hint">각 회차에 무작위, GPT 스타일, Claude 스타일로 한 장씩 새로 뽑아 과거 결과와 비교합니다. 공식 AI 성적표에는 반영되지 않아요.</p>
     <label class="pt-label">검증 범위

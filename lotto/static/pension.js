@@ -59,6 +59,7 @@ $("pt-close").onclick = () => { $("cart-feedback").hidden = true; };
 $("pt-basket").onclick = $("pt-mine").onclick = () => showTab("cart");
 $("pt-return").onclick = () => showTab("generate");
 $("pt-jump").onclick = () => reveal($("pt-ai"));
+$("pt-custom").onclick = () => reveal($("pt-custom-title"));
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") $("cart-feedback").hidden = true;
 });
@@ -324,14 +325,123 @@ document.querySelectorAll("[data-style]").forEach(b => {
   b.onclick = () => makeTickets(b.dataset.style);
 });
 $("pt-again").onclick = () => makeTickets(lastRequest.style, true);
-$("pt-add-all").onclick = () => {
+function addToBasket(items) {
   const cart = readList("cart");
-  const fresh = generated.filter(t => !contains(cart, t));
+  const unique = Array.from(new Map(items.map(t => [ticketId(t), t])).values());
+  const fresh = unique.filter(t => !contains(cart, t));
+  if (!fresh.length) return toast("이미 모두 담겨 있습니다.");
   writeList("cart", [...fresh, ...cart]);
   updateSaved();
-  toast(fresh.length ? fresh.length + "장을 장바구니에 담았습니다." : "이미 모두 담겨 있습니다.");
-};
+  toast(fresh.length + "장을 장바구니에 담았습니다.");
+}
+$("pt-add-all").onclick = () => addToBasket(generated);
 $("pt-copy-all").onclick = () => copyText(generated.map(ticketText).join("\n"), $("pt-copy-all"), "복사됨", "전체 복사");
+
+// 현재 판매 회차 직전까지 결과가 모두 있어야 과거 검증과 같은 조건이 된다.
+const forecastSpan = $("pt-forecast-span");
+let forecastMethod = "mix";
+const methodButtons = PensionForecast.methods.map(method => {
+  const choice = button(method.label, () => {
+    forecastMethod = method.id;
+    renderForecast();
+  }, "pt-method");
+  choice.dataset.method = method.id;
+  choice.setAttribute("aria-controls", "pt-prediction");
+  choice.title = method.description;
+  return choice;
+});
+$("pt-methods").append(...methodButtons);
+
+function renderForecast() {
+  const span = Number(forecastSpan.value);
+  const rows = data.draws.slice(-span);
+  const result = $("pt-prediction");
+  const other = $("pt-alternatives");
+  const compare = $("pt-compare-methods");
+  const round = data.round;
+  const last = rows.at(-1)?.round;
+  let picks = [], unavailable = "";
+  if (!ready()) unavailable = "판매 회차를 확인한 뒤 예측을 보여 드립니다.";
+  else if (last && last < round - 1) unavailable = (round - 1) + "회 결과가 반영되면 " + round + "회 예측이 열립니다.";
+  else if (rows.length < span) unavailable = "이 방식은 추첨 결과가 " + span + "회 이상 필요해요.";
+  else if (last !== round - 1) unavailable = "직전 회차 자료를 확인할 수 없습니다.";
+  else {
+    try { picks = PensionForecast.predict(rows); }
+    catch { unavailable = "추첨 기록이 올바르지 않아 예측을 만들 수 없습니다."; }
+  }
+  $("pt-source").textContent = unavailable ? "통계 예측 대기" : rows[0].round + "~" + last + "회 본번호 기준";
+  for (const choice of methodButtons) {
+    choice.disabled = !!unavailable;
+    choice.setAttribute("aria-pressed", String(choice.dataset.method === forecastMethod));
+  }
+  other.replaceChildren();
+  if (unavailable) other.hidden = true;
+  compare.hidden = !!unavailable;
+  compare.setAttribute("aria-expanded", String(!other.hidden));
+  compare.textContent = other.hidden ? "7가지 번호 비교" : "비교 접기";
+  if (unavailable) {
+    result.replaceChildren(el("p", "pt-empty", unavailable));
+    return;
+  }
+  const method = PensionForecast.methods.find(m => m.id === forecastMethod);
+  const pick = picks.find(p => p.id === method.id);
+  const card = ticketCard(pick, {
+    title: round + "회 · " + method.label, reason: pick.reason,
+  });
+  if (pick.evidence) {
+    const row = el("div", "pt-evidence");
+    row.setAttribute("aria-label", pick.metric);
+    row.setAttribute("role", "group");
+    pick.evidence.forEach((value, i) => {
+      const cell = el("span", "", value);
+      cell.setAttribute("aria-label", (i ? i + "번째 " + pick.number[i - 1] : pick.group + "조") + " " + value);
+      row.append(cell);
+    });
+    card.querySelector(".pt-number").after(row);
+  }
+  result.replaceChildren(card);
+  if (!other.hidden) {
+    for (const m of PensionForecast.methods) {
+      const t = picks.find(p => p.id === m.id);
+      const line = el("div", "pt-compare-line");
+      const basket = button("", () => toggleList("cart", t));
+      basket.dataset.basket = ticketId(t);
+      basket.setAttribute("aria-description", m.label + " " + ticketText(t));
+      line.append(el("strong", "", m.label), el("span", "", ticketText(t)), basket);
+      other.append(line);
+    }
+    const count = new Set(picks.map(ticketId)).size;
+    const add = button("중복 없이 " + count + "장 담기", () => {
+      if (!ready() || data.round !== round) return renderForecast();
+      addToBasket(picks);
+    }, "cta-btn");
+    other.append(add);
+  }
+  updateBasketButtons();
+}
+forecastSpan.onchange = renderForecast;
+$("pt-compare-methods").onclick = () => {
+  $("pt-alternatives").hidden = !$("pt-alternatives").hidden;
+  renderForecast();
+};
+$("pt-open-report").onclick = () => showTab("backtest", { target: "pt-report-title" });
+$("pt-return-forecast").onclick = () => showTab("generate", { target: "pt-forecast-title" });
+tabLoaders.backtest = () => {
+  $("pt-report-span").value = forecastSpan.value;
+  PensionAnalysis.report(forecastMethod);
+};
+$("pt-report-span").onchange = () => {
+  forecastSpan.value = $("pt-report-span").value;
+  renderForecast();
+  PensionAnalysis.report(forecastMethod);
+};
+$("pt-report").addEventListener("click", event => {
+  const choice = event.target.closest("button[data-method]");
+  if (!choice) return;
+  forecastMethod = choice.dataset.method;
+  renderForecast();
+  PensionAnalysis.report(forecastMethod);
+});
 
 // 발표된 회차에만 점수를 매긴다. 개인용 뽑기와 모의 대조는 이 목록에 들어가지 않는다.
 function resultsFor(tickets, draw) {
@@ -518,7 +628,9 @@ function paint({ latest = false } = {}) {
   renderHero();
   renderDuel();
   renderCheck();
+  renderForecast();
   PensionAnalysis.update(data.draws);
+  if (document.body.dataset.tab === "backtest") tabLoaders.backtest();
   updateSaved();
 }
 async function refresh(options = {}) {
@@ -529,6 +641,7 @@ async function refresh(options = {}) {
   if (expired) {
     $("cart-feedback").hidden = true;
     $("pt-official").replaceChildren();
+    renderForecast();
     updateSaved();
   }
   $("pt-refresh").disabled = true;

@@ -106,7 +106,7 @@ class ApiTest(unittest.TestCase):
     def test_lottery_pages_are_isolated(self):
         for path, product, scripts in (
             ("/", "lotto", ["common", "personal", "app"]),
-            ("/pension", "pension", ["common", "pension-rules", "pension-analysis", "pension"]),
+            ("/pension", "pension", ["common", "pension-rules", "pension-forecast", "pension-analysis", "pension"]),
         ):
             with self.subTest(path=path):
                 page = self.client.get(path)

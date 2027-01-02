@@ -5,7 +5,8 @@ const PensionAnalysis = (() => {
   const labels = ["무작위", "GPT", "Claude"];
   const ranks = ["1등", "2등", "보너스", "3등", "4등", "5등", "6등", "7등", "낙첨"];
   let draws = [];
-  let signature;
+  let signature, reportSpan, reportSeries;
+  let reportRequest = 0;
 
   const recent = id => draws.slice(-Number($(id).value));
   const range = rows => `제${rows[0].round}~${rows.at(-1).round}회`;
@@ -23,8 +24,9 @@ const PensionAnalysis = (() => {
     const body = node.createTBody();
     for (const [name, ...values] of rows) {
       const row = body.insertRow();
-      const cell = el("th", null, name);
+      const cell = el("th");
       cell.scope = "row";
+      cell.append(name);
       row.append(cell);
       const highest = className === "pt-freq" ? Math.max(...values) : null;
       for (const value of values) row.append(el("td", value === highest ? "strong" : "", value));
@@ -93,7 +95,7 @@ const PensionAnalysis = (() => {
   }
 
   // 가상 구매 1만 장도 한 번에 화면에 올리지 않고, 펼친 표의 현재 쪽만 그린다.
-  function detail(title, results) {
+  function detail(title, results, compare = false) {
     const box = el("details", "card pt-record");
     const content = el("div");
     const controls = el("div", "pt-actions");
@@ -106,9 +108,12 @@ const PensionAnalysis = (() => {
     let page = 0;
     function render() {
       const rows = results.slice(page * size, (page + 1) * size).map(r => [
-        r.round, `${r.ticket.group}조 ${r.ticket.number}`, r.matched + "자리", r.rank,
+        r.round, `${r.ticket.group}조 ${r.ticket.number}`,
+        compare ? (r.bonus ? "보너스 " + r.draw.bonus : r.draw.group + "조 " + r.draw.number)
+          : r.matched + "자리", r.rank,
       ]);
-      content.replaceChildren(table(title, ["회차", "조와 번호", "끝 일치", "결과"], rows));
+      const headings = compare ? ["회차", "예측", "당첨번호", "결과"] : ["회차", "조와 번호", "끝 일치", "결과"];
+      content.replaceChildren(table(title, headings, rows));
       prev.disabled = page === 0;
       next.disabled = page === pages - 1;
       counter.textContent = `${page + 1} / ${pages}쪽`;
@@ -122,6 +127,72 @@ const PensionAnalysis = (() => {
       box.append(controls);
     }
     return box;
+  }
+
+  // 표에서 방식을 바꿀 때는 대조를 반복하거나 키보드 포커스를 옮기지 않는다.
+  async function report(selected) {
+    const request = ++reportRequest;
+    const span = Number($("pt-report-span").value);
+    const box = $("pt-report");
+    const info = $("pt-breakdown");
+    info.replaceChildren();
+    if (draws.length <= span) {
+      box.replaceChildren(el("p", "hint", "각 회차를 대조하려면 최소 " + (span + 1) + "회 자료가 필요합니다."));
+      return;
+    }
+    if (span !== reportSpan) {
+      reportSpan = null;
+      box.replaceChildren(el("p", "hint", "각 추첨 직전 " + span + "회로 과거 성적을 계산하고 있어요."));
+      const series = Object.fromEntries(PensionForecast.methods.map(m => [m.id, []]));
+      try {
+        let start = performance.now();
+        for (const { draw, picks } of PensionForecast.walkForward(draws, span)) {
+          for (const pick of picks) {
+            const ticket = { group: pick.group, number: pick.number };
+            series[pick.id].push({ draw, ...evaluate(ticket, draw) });
+          }
+          // 긴 이력은 나눠서 계산하고, 기간이나 데이터가 바뀌면 이전 계산은 버린다.
+          if (performance.now() - start > 12) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            if (request !== reportRequest) return;
+            start = performance.now();
+          }
+        }
+      } catch {
+        box.replaceChildren(el("p", "hint", "연속된 추첨 자료를 확인할 수 없습니다."));
+        return;
+      }
+      reportSeries = series;
+      reportSpan = span;
+      const n = draws.length - span;
+      const rows = PensionForecast.methods.map(method => {
+        const scores = reportSeries[method.id];
+        const won = scores.filter(r => r.order < 9).length;
+        const best = scores.reduce((v, r) => Math.min(v, r.order), 9);
+        const btn = el("button", "pt-report-method", method.label);
+        btn.type = "button";
+        btn.dataset.method = method.id;
+        btn.setAttribute("aria-controls", "pt-breakdown");
+        return [btn, won + "회", (100 * won / n).toFixed(2) + "%", best === 9 ? "—" : ranks[best - 1]];
+      });
+      const counts = table("통계 예측의 과거 성적", ["방식", "당첨", "당첨 비율", "최고"], rows);
+      // 500만 장 중 끝 한 자리 일치 50만 장과, 끝자리가 다를 때만 보너스 5장을 더한다.
+      const expected = draws.slice(span).reduce((sum, d) =>
+        sum + (d.number[5] === d.bonus[5] ? .1 : .100001), 0);
+      box.replaceChildren(el("strong", "", range(draws.slice(span)) + " · 방식별 " + fmtInt(n) + "장"),
+        el("p", "hint", "무작위로 한 장씩 뽑았을 때 기대되는 당첨은 약 " + expected.toFixed(1) + "회예요. 방식 이름을 눌러 등수별 기록을 확인하세요."), counts);
+    }
+    for (const btn of box.querySelectorAll("button[data-method]")) {
+      btn.setAttribute("aria-pressed", String(btn.dataset.method === selected));
+    }
+    const method = PensionForecast.methods.find(m => m.id === selected);
+    const scores = reportSeries[selected];
+    const breakdown = ranks.slice(0, -1).map(rank => {
+      const count = scores.filter(r => r.rank === rank).length;
+      return count ? rank + " " + count + "회" : "";
+    }).filter(Boolean);
+    info.append(el("strong", "", method.label + " · " + (breakdown.join(" · ") || "당첨 없음")),
+      el("p", "hint", method.description), detail(method.label + " 회차별 대조", scores, true));
   }
 
   function backtest() {
@@ -158,6 +229,8 @@ const PensionAnalysis = (() => {
     const key = JSON.stringify(items.map(d => [d.round, d.draw_date, d.group, d.number, d.bonus]));
     if (signature === key) return;
     signature = key;
+    reportRequest++;
+    reportSpan = reportSeries = null;
     const picker = $("pt-sim-round");
     const selected = Number(picker.value);
     const latest = draws.at(-1)?.round;
@@ -184,5 +257,5 @@ const PensionAnalysis = (() => {
   $("pt-sim-round").onchange = $("pt-sim-count").onchange = () => $("pt-sim-results").replaceChildren();
   $("pt-sim-run").onclick = simulate;
   update();
-  return { update };
+  return { update, report };
 })();
