@@ -1,6 +1,7 @@
 __pycache__/
 *.py[cod]
 *.log
+/reserve_dispatch.sqlite3*
 .venv/
 venv/
 .env
